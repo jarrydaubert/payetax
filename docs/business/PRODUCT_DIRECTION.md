@@ -12,6 +12,10 @@ PayeTax is a UK take-home pay calculator that explains payroll reality, not just
 
 The product should become the trusted place to understand PAYE outcomes: what changed, why a payslip looks different from an estimate, and which assumptions matter. It should not become a broad personal finance app, a generic tax blog, or an AI tax adviser.
 
+Director Intelligence is a free, independent financial information and calculation utility for UK
+limited-company directors. It helps directors identify figures from their records, understand which
+periods and obligations apply, plan and verify finances, and see what to check as their company changes.
+
 ## What We Are
 
 PayeTax is:
@@ -71,6 +75,18 @@ Most calculators estimate annual take-home pay. PayeTax should be better at expl
 - payslip variance against calculator estimates
 
 This does not mean building every edge case at once. It means choosing work that makes the calculator more trustworthy in real payroll situations.
+
+## Director Intelligence
+
+Give beginners a useful way to understand their records and obligations without entering figures.
+Give experienced directors direct access to scoped estimates and comparisons. Start with the
+director’s decision and the evidence needed to answer it, then choose the simplest useful
+explanation or calculation.
+
+Keep company cash, accounting profit, taxable profit, distributable reserves and personal income
+distinct. Show which company or personal period an estimate covers and which records can establish an
+actual balance or deadline. Use shared rules and explicit calculation. Keep accounts and tax
+assistance self-service, with minimal data collection and separate approval for new capabilities.
 
 ## Content Strategy
 
@@ -135,7 +151,7 @@ When AI is used, the calculation remains deterministic and the explanation remai
 Before adding a backlog item, running a skill audit, or planning a feature, ask:
 
 1. Does this improve accuracy, trust, clarity, usefulness, resilience, or maintainability?
-2. Does it make PayeTax better at explaining UK PAYE reality?
+2. Does it help users understand UK PAYE or make an evidenced limited-company financial decision?
 3. Is the target user and pain clear?
 4. Can it be tested or verified without hand-waving?
 5. Does it preserve privacy and avoid unnecessary data collection?
@@ -177,7 +193,9 @@ More is not automatically better. A smaller product that users trust beats a lar
 
 When in doubt, build toward this sentence:
 
-PayeTax is the UK take-home pay calculator that explains payroll reality.
+Help people understand UK pay and tax through accurate estimates and evidence they can check.
+For PAYE, start with take-home pay and payslip questions. For Director Intelligence, start with
+the company or personal financial decision the director needs to make.
 
 ## Protected product and search contracts
 

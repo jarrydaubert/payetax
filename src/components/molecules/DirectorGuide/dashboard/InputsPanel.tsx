@@ -27,6 +27,10 @@ import { Switch } from '@/components/ui/switch';
 import { DIRECTOR_REVENUE_BASIS } from '@/config/inputTooltips';
 import { CURRENT_TAX_YEAR, type StudentLoanPlan, TAX_RATES } from '@/constants/taxRates';
 import { formatCurrencyInputValue } from '@/lib/currencyInput';
+import {
+  DIRECTOR_CURRENT_PERSONAL_TAX_BASIS,
+  DIRECTOR_MONTHLY_COMPANY_BASIS,
+} from '@/lib/directorFinancialPresentation';
 import { trackStrategySelected } from '@/lib/directorGuideAnalytics';
 import { roundToPence } from '@/lib/tax';
 import { getAvailableDirectorStudentLoanPlans } from '@/lib/tax/studentLoanPlans';
@@ -403,6 +407,12 @@ export function InputsPanel({ onReset, onCalculate, className }: InputsPanelProp
 
       {/* Section: Core Inputs */}
       <Section title='Your Company'>
+        <p className='text-xs text-muted-foreground'>
+          {isMonthlyMode
+            ? DIRECTOR_MONTHLY_COMPANY_BASIS
+            : 'Use sales and business costs for the same full 12-month Corporation Tax accounting period. Find both in your profit and loss statement or your sales and cost records.'}{' '}
+          {DIRECTOR_CURRENT_PERSONAL_TAX_BASIS}
+        </p>
         {isMonthlyMode ? (
           <>
             <Field

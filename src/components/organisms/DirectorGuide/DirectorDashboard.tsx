@@ -41,6 +41,11 @@ import { Button } from '@/components/ui/button';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { formatCurrencyInputValue } from '@/lib/currencyInput';
 import {
+  DIRECTOR_ANNUAL_COMPANY_BASIS,
+  DIRECTOR_CURRENT_PERSONAL_TAX_BASIS,
+  DIRECTOR_MONTHLY_COMPANY_BASIS,
+} from '@/lib/directorFinancialPresentation';
+import {
   trackCalculationRun,
   trackGuideStarted,
   trackResultsShown,
@@ -249,6 +254,46 @@ export function DirectorDashboard() {
                   Tax Guides
                 </Link>
               </nav>
+              <details className='mt-4 max-w-prose text-sm text-muted-foreground'>
+                <summary className='w-fit cursor-pointer font-medium text-foreground underline underline-offset-4'>
+                  First, short or split accounts, or unsure which period to use?
+                </summary>
+                <ol className='mt-3 list-decimal space-y-2 pl-5'>
+                  <li>
+                    Check the start and end of each period in your HMRC business tax account.
+                    Compare these with your company accounts. One set of accounts can cover two
+                    Corporation Tax periods.{' '}
+                    <a
+                      className='underline'
+                      href='https://www.gov.uk/corporation-tax-accounting-period'
+                    >
+                      Check your Corporation Tax periods
+                    </a>
+                  </li>
+                  <li>
+                    Check the Companies House accounts deadline separately from the HMRC return and
+                    payment deadlines. For split periods, check the payment reference for each
+                    period.{' '}
+                    <a
+                      className='underline'
+                      href='https://www.gov.uk/first-company-accounts-and-return'
+                    >
+                      Check first accounts and returns
+                    </a>
+                  </li>
+                  <li>
+                    To check what is still owed, compare the tax computation and the balance for
+                    each HMRC period. Match bank payments and check which period HMRC applied each
+                    payment or credit to.{' '}
+                    <a
+                      className='underline'
+                      href='https://www.gov.uk/pay-corporation-tax/check-your-payment-has-been-received'
+                    >
+                      Check if HMRC received a payment
+                    </a>
+                  </li>
+                </ol>
+              </details>
             </div>
             {hasLegacyFigures && (
               <div className='mb-4 space-y-2'>
@@ -310,6 +355,12 @@ export function DirectorDashboard() {
             </p>
             {hasComparison && formData ? (
               <div className='space-y-6'>
+                <p className='text-sm text-muted-foreground'>
+                  {formData.mode === 'monthly'
+                    ? DIRECTOR_MONTHLY_COMPANY_BASIS
+                    : DIRECTOR_ANNUAL_COMPANY_BASIS}{' '}
+                  {DIRECTOR_CURRENT_PERSONAL_TAX_BASIS}
+                </p>
                 {(formData.includesVat ||
                   formData.hasOtherPAYEEmployment ||
                   formData.pensionContribution > 0) && (

@@ -131,6 +131,10 @@ describe('Director results route → real orchestration/templates', () => {
         const message = jest.mocked(sendOutboundEmail).mock.calls[0][0];
         for (const content of [message.html, message.text]) {
           const yearLabel = `${taxYear.slice(0, 5)}${taxYear.slice(-2)}`;
+          expect(content).toMatch(new RegExp(`Personal tax year:? ${yearLabel}`));
+          expect(content).toContain(
+            'This planning estimate assumes one full 12-month Corporation Tax accounting period.',
+          );
           expect(content).toContain(
             `Self Assessment for ${yearLabel}: ${januaryReminder} is the usual deadline to file online and pay any balance due.`,
           );

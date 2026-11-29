@@ -39,7 +39,7 @@ export function AccountingPeriodEndInput({
         className={className}
       />
       <p id={`${id}-format`} className='text-xs text-muted-foreground'>
-        Use YYYY-MM-DD (for example, 2026-12-31). Leave blank if unsure.
+        Optional, for standard reminders only. Use YYYY-MM-DD (for example, 2026-12-31).
       </p>
       {invalid && (
         <p id={`${id}-error`} className='text-xs text-destructive'>
