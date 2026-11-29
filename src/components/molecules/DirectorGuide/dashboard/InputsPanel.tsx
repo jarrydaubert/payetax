@@ -309,11 +309,11 @@ export function InputsPanel({ onReset, onCalculate, className }: InputsPanelProp
     (field) => validationFields.includes(field),
   );
   const fieldCount = fieldsToReview.length;
-  const calculationMessage = hasSummaryAttempt
-    ? requiresSetupDecision
-      ? UNAPPLIED_SETUP_ERROR
-      : null
-    : calculationError;
+  const calculationMessage = requiresSetupDecision
+    ? UNAPPLIED_SETUP_ERROR
+    : !hasSummaryAttempt || calculationError === 'Calculation failed'
+      ? calculationError
+      : null;
 
   const focusValidationField = (field: DirectorValidationField, id: string) => {
     if (

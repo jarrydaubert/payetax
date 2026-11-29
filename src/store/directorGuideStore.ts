@@ -276,25 +276,26 @@ function validateDirectorFields(state: DirectorGuideState) {
 }
 
 export function hasCurrentDirectorResults(state: DirectorGuideState) {
+  const { calculatedFormData, formData } = state;
   const scenario = state.calculatedDraftScenario;
-  // A commitment-only draft leaves the last submitted results visible.
-  const submittedCommitment = state.calculatedFormData?.additionalCommittedCash;
-  const comparableForm =
-    state.formData.additionalCommittedCash === submittedCommitment
-      ? state.formData
-      : { ...state.formData, additionalCommittedCash: submittedCommitment };
+  if (!calculatedFormData) return false;
+
+  const { studentLoanPlans: submittedPlans, ...submittedFields } = calculatedFormData;
+  const { studentLoanPlans: draftPlans, ...draftFields } = formData;
   return (
     scenario !== null &&
     !(state.isCalculating || state.error) &&
     state.strategyComparison !== null &&
     state.calculatedStrategy !== null &&
-    shallow(state.calculatedFormData, comparableForm) &&
+    shallow(submittedFields, draftFields) &&
+    (submittedPlans === draftPlans ||
+      shallow([...submittedPlans].sort(), [...draftPlans].sort())) &&
     scenario.selectedStrategy === state.selectedStrategy &&
     scenario.sliderSalary === state.sliderSalary &&
     scenario.profitWhatIfPercent === state.profitWhatIfPercent &&
     scenario.objective === state.objective &&
     !hasUnappliedYourSetup(state) &&
-    getBlockingInputFields(state).every((field) => field === 'additionalCommittedCash')
+    !hasBlockingInputErrors(state)
   );
 }
 
@@ -922,18 +923,20 @@ export const useDirectorGuideStore = create<DirectorGuideStore>()(
 
           const validation = validateDirectorFields(state);
           if (!validation.valid) {
-            const commitmentOnly =
-              validation.fields.length === 1 &&
-              validation.fields[0] === 'additionalCommittedCash' &&
-              !hasUnappliedYourSetup(state);
+            const requiresSetupDecision = hasUnappliedYourSetup(state);
+            // Field errors already withhold results. Retain calculation failures until a retry.
+            const hasSubmittedFieldErrors =
+              state.calculatedFormData !== null &&
+              validation.fields.length > 0 &&
+              !requiresSetupDecision;
             set({
-              error: commitmentOnly ? null : validation.error,
+              error: hasSubmittedFieldErrors ? state.error : validation.error,
               fieldValidationSummary:
-                commitmentOnly || validation.fields.length > 1
+                hasSubmittedFieldErrors || validation.fields.length > 1
                   ? {
                       mode: formData.mode,
                       fields: validation.fields,
-                      requiresSetupDecision: hasUnappliedYourSetup(state),
+                      requiresSetupDecision,
                     }
                   : null,
             });
@@ -1225,16 +1228,6 @@ export function useDirectorError() {
  */
 export function useHasDirectorInputErrors() {
   return useDirectorGuideStore(hasBlockingInputErrors);
-}
-
-export function useHasUnsubmittedDirectorCommitment() {
-  return useDirectorGuideStore(
-    (state) =>
-      state.calculatedFormData?.mode === 'monthly' &&
-      (Boolean(state.inputErrors.additionalCommittedCash) ||
-        state.formData.additionalCommittedCash !==
-          state.calculatedFormData.additionalCommittedCash),
-  );
 }
 
 /**

@@ -186,6 +186,36 @@ function standardCompanyDatesConfirmation(page: Page) {
   return page.getByRole('checkbox', { name: /I checked the start and end with HMRC/ });
 }
 
+function editAmountAndMaybeDownload(input: Locator, amount: number, tryDownloading = false) {
+  // Dispatch the edit and click in one task, before React can remove the stale control.
+  return input.evaluate(
+    (field, { amount, tryDownloading }) => {
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
+      if (!setter) throw new Error('Missing native input setter');
+      const download = [...document.querySelectorAll('button')].find((button) =>
+        button.textContent?.includes('Download .ics'),
+      );
+      setter.call(field, String(amount));
+      field.dispatchEvent(new Event('input', { bubbles: true }));
+      if (!tryDownloading) return 0;
+      if (!download) throw new Error('Missing the previous scenario calendar button');
+      let downloads = 0;
+      const createObjectURL = URL.createObjectURL;
+      try {
+        URL.createObjectURL = (blob) => {
+          downloads += 1;
+          return createObjectURL(blob);
+        };
+        download.click();
+      } finally {
+        URL.createObjectURL = createObjectURL;
+      }
+      return downloads;
+    },
+    { amount, tryDownloading },
+  );
+}
+
 async function dragScenarioSlider(page: Page, testId: string, fraction: number) {
   const track = page.getByTestId(testId).filter({ visible: true });
   const thumb = track.getByRole('slider');
@@ -243,36 +273,6 @@ test.describe('Director result currentness @critical', () => {
     await standardCompanyDatesConfirmation(page).check();
     await expect(page.getByRole('button', { name: 'Download .ics' })).toBeVisible();
     await expect(profit(page, '£80,000')).toBeVisible();
-  }
-
-  function editScenarioB(page: Page, tryDownloading = false) {
-    // Dispatch the input as one browser task so the paused clock need not run actionability RAFs.
-    return page
-      .getByTestId('director-revenue-input')
-      .first()
-      .evaluate((input, tryDownloading) => {
-        const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
-        if (!setter) throw new Error('Missing native input setter');
-        const download = [...document.querySelectorAll('button')].find((button) =>
-          button.textContent?.includes('Download .ics'),
-        );
-        setter.call(input, '120000');
-        input.dispatchEvent(new Event('input', { bubbles: true }));
-        if (!tryDownloading) return 0;
-        if (!download) throw new Error('Missing the previous scenario calendar button');
-        let downloads = 0;
-        const createObjectURL = URL.createObjectURL;
-        try {
-          URL.createObjectURL = (blob) => {
-            downloads += 1;
-            return createObjectURL(blob);
-          };
-          download.click();
-        } finally {
-          URL.createObjectURL = createObjectURL;
-        }
-        return downloads;
-      }, tryDownloading);
   }
 
   function profit(page: Page, amount: string) {
@@ -548,10 +548,27 @@ test.describe('Director result currentness @critical', () => {
     page,
   }, testInfo) => {
     await showScenarioA(page);
+    await page
+      .getByText('First, short or split accounts, or unsure which period to use?', {
+        exact: true,
+      })
+      .click();
+    await expect(
+      page.getByRole('link', { name: 'Check your Corporation Tax periods', exact: true }),
+    ).toBeVisible();
+    const breakdowns = page.getByRole('button', { name: 'Breakdowns' });
+    if (await breakdowns.isVisible()) await breakdowns.click();
+    await expect(profit(page, '£80,000')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Email My Results' })).toBeEnabled();
+    await expect(page.getByRole('button', { name: 'Download .ics' })).toBeVisible();
     const now = new Date();
     await page.clock.install({ time: now });
     await page.clock.pauseAt(new Date(now.getTime() + 1000));
-    const staleDownloads = await editScenarioB(page, true);
+    const staleDownloads = await editAmountAndMaybeDownload(
+      page.getByTestId('director-revenue-input').first(),
+      120000,
+      true,
+    );
 
     await expectResultsWithheld(page);
     await expect(
@@ -684,7 +701,7 @@ test.describe('Director result currentness @critical', () => {
     await page
       .locator('html')
       .evaluate((html, attribute) => html.setAttribute(attribute, ''), faultAttribute);
-    await editScenarioB(page);
+    await editAmountAndMaybeDownload(page.getByTestId('director-revenue-input').first(), 120000);
     await expect(page.locator('html')).toHaveAttribute(faultAttribute, '');
     if (!(await currentCalculateButton(page).isVisible())) await ensureInputsPanelIsVisible(page);
     await currentCalculateButton(page).click();
@@ -1783,6 +1800,14 @@ test('JGF-37 / JGF-170 C: uses only the submitted cash and reserves to cap the d
     (Number.isInteger(value) ? referenceWholePounds : poundsAndPence).format(value);
   const { blank, explicitZero, payable, exhausted, bufferShort, zeroBank, withPayroll } =
     contractor.cash;
+  const confirmation = standardCompanyDatesConfirmation(page);
+  const calendar = page.getByRole('button', { name: 'Download .ics' });
+  const expectWithheld = async (message: string) => {
+    await expect(panel).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Email My Results' })).toHaveCount(0);
+    await expect(calendar).toHaveCount(0);
+    await expect(page.getByRole('status').filter({ hasText: message })).toBeVisible();
+  };
   const expectDraw = async (
     expected: (typeof contractor.cash)[keyof typeof contractor.cash]['expected'],
   ) => {
@@ -1836,15 +1861,31 @@ test('JGF-37 / JGF-170 C: uses only the submitted cash and reserves to cap the d
     }),
   ).toBeVisible();
 
+  await confirmation.check();
+  await expect(calendar).toBeVisible();
   await ensureInputsPanelIsVisible(page, bank);
-  await fillCurrencyInput(commitments, payable.input.additionalCommittedCash);
+  const staleDownloads = await editAmountAndMaybeDownload(
+    commitments,
+    payable.input.additionalCommittedCash,
+    true,
+  );
+  expect(staleDownloads).toBe(0);
   await expect(bank).toHaveValue(currency(blank.input.cashInBank));
+  await closeInputsPanelIfOpen(page);
+  await expectWithheld('Select Calculate in Your Numbers');
+
+  await ensureInputsPanelIsVisible(page, bank);
+  await replaceText(commitments, '');
+  await commitments.blur();
   await closeInputsPanelIfOpen(page);
   await expectDraw(blank.expected);
   await expect(panel).toContainText('Additional commitments were left blank');
-  await expect(
-    page.getByRole('status').filter({ hasText: 'Showing results from your last calculation' }),
-  ).toBeVisible();
+  await expect(confirmation).not.toBeChecked();
+  await confirmation.check();
+  await expect(calendar).toBeVisible();
+
+  await ensureInputsPanelIsVisible(page, bank);
+  await fillCurrencyInput(commitments, payable.input.additionalCommittedCash);
   await calculateAndView(page);
   await expectDraw(payable.expected);
   await expect(panel).toContainText(
@@ -1859,6 +1900,11 @@ test('JGF-37 / JGF-170 C: uses only the submitted cash and reserves to cap the d
   await expect(
     page.getByRole('alert').filter({ hasText: 'Check 1 field before calculating.' }),
   ).toBeVisible();
+  await closeInputsPanelIfOpen(page);
+  await expectWithheld('Results are paused until every amount is valid');
+
+  await ensureInputsPanelIsVisible(page, bank);
+  await fillCurrencyInput(commitments, payable.input.additionalCommittedCash);
   await closeInputsPanelIfOpen(page);
   await expectDraw(payable.expected);
 
