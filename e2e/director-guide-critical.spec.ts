@@ -2007,7 +2007,7 @@ test.describe('Director Intelligence currency inputs @critical', () => {
     await expect(revenueInput).not.toHaveAttribute('aria-invalid', 'true');
   });
 
-  test('summarizes multiple invalid inputs and publishes corrected figures only on Calculate @critical', async ({
+  test('summarizes invalid inputs and restores an exact revert while requiring Calculate for changes @critical', async ({
     page,
   }) => {
     await openDirectorGuide(page);
@@ -2097,16 +2097,26 @@ test.describe('Director Intelligence currency inputs @critical', () => {
     await fillCurrencyInput(expensesInput, 20000);
     await periodEnd.fill('2026-12-31');
     await expect(summary).toHaveCount(0);
-    await expect(recommendation).toHaveCount(0);
-    await expect(emailCta).toHaveCount(0);
+    await closeInputsPanelIfOpen(page);
+    await expect(recommendation).toBeVisible();
+    await expect(
+      detailRowValue(page, 'Company Allocation', 'Profit after business expenses'),
+    ).toHaveText('£80,000.00');
+    await expect(emailCta).toBeEnabled();
+    await expect(sidebarEmail).toBeEnabled();
     await expect(calendar).toHaveCount(0);
+    await expect(standardCompanyDatesConfirmation(page)).not.toBeChecked();
+    await standardCompanyDatesConfirmation(page).check();
+    await expect(calendar).toBeVisible();
 
+    await ensureInputsPanelIsVisible(page);
     await periodEnd.fill('2026-1');
     await fillCurrencyInput(page.getByRole('textbox', { name: 'Your Current Salary' }), 500);
     await expect(summary).toHaveCount(0);
+    await expect(recommendation).toHaveCount(0);
     await periodEnd.fill('2026-12-31');
     await page.getByRole('button', { name: 'Reset Draft', exact: true }).click();
-    await expect(recommendation).toHaveCount(0);
+    await expect(recommendation).toBeVisible();
 
     await page.getByRole('button', { name: 'Monthly', exact: true }).click();
     await expect(
@@ -2115,6 +2125,9 @@ test.describe('Director Intelligence currency inputs @critical', () => {
     await page.getByRole('button', { name: 'Annual', exact: true }).click();
     await fillCurrencyInput(revenueInput, 120000);
     await fillCurrencyInput(expensesInput, 25000);
+    await expect(recommendation).toHaveCount(0);
+    await expect(emailCta).toHaveCount(0);
+    await expect(calendar).toHaveCount(0);
     await calculateAndView(page);
     await expect(recommendation).toBeVisible();
     await expect(
@@ -2367,8 +2380,14 @@ test.describe('Director input help @critical', () => {
     await periodEnd.fill('2026-02-29');
     await expect(periodEnd).toHaveAccessibleDescription(/Enter a valid date/);
     await currentCalculateButton(page).click();
+    const summary = page
+      .getByRole('alert')
+      .filter({ hasText: 'Check 1 field before calculating.' });
+    await expect(summary).toBeFocused();
     await expect(
-      page.getByRole('alert').filter({ hasText: 'Enter a valid company accounting period end' }),
+      summary
+        .locator('..')
+        .getByRole('button', { name: 'Company Accounting Period End', exact: true }),
     ).toBeVisible();
     await closeInputsPanelIfOpen(page);
     await expect(keyDates).toHaveCount(0);
@@ -2376,6 +2395,7 @@ test.describe('Director input help @critical', () => {
 
     await ensureInputsPanelIsVisible(page);
     await periodEnd.fill('2027-01-31');
+    await expect(downloadButton).toHaveCount(0);
     await calculateAndView(page);
     await expect(confirmation).toHaveAccessibleName(/ending 31 Jan 2027/);
     await expect(confirmation).not.toBeChecked();
