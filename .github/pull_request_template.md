@@ -28,7 +28,7 @@ Do not publish private issue contents or sensitive data.
 
 Summarise the checks, outcomes, refs and evidence supporting the affected behaviour. Distinguish local checks, preview, deployed behaviour and checks not run.
 
-- Link to the pre-change plan, independent challenge verdict and maintainer approval:
+- Pre-change plan, independent challenge verdict and maintainer approval (link or summary):
 - Independent reviewer, verdict and reviewed ref:
 - Codex bot review ref and relevant CI results:
 - Findings addressed/deferred and re-review after material fixes:
