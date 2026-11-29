@@ -10,7 +10,7 @@ It is not a commercial growth site. Keep the product useful, accurate, and simpl
 
 ## Read First
 
-1. Open the assigned issue in the [PayeTax Linear project](https://linear.app/jgf-projects/project/payetax-ecec16170865); one clear sentence describing “done” suffices for routine work.
+1. Open the assigned issue in the [PayeTax Linear project](https://linear.app/jgf-projects/project/payetax-ecec16170865).
 2. Inspect the affected code and tests, then consult only relevant guides: [work management](docs/guides/WORK_MANAGEMENT.md), [testing](docs/guides/TESTING.md), [operations](docs/guides/OPERATIONS.md), [product direction](docs/business/PRODUCT_DIRECTION.md), or [blog](docs/blog/README.md).
 3. If Linear is unavailable and scope was not supplied, ask for a brief outcome. Dated reports are historical; check statutory claims against primary sources.
 
@@ -18,7 +18,9 @@ It is not a commercial growth site. Keep the product useful, accurate, and simpl
 
 Use proportionate engineering: prefer the simplest complete, maintainable solution that meets the requirements. Follow established patterns and avoid speculative abstractions, dependencies, infrastructure or unrelated refactoring.
 
-Before editing, inspect Git state, project guidance and affected code. Work on an appropriate branch without disturbing unrelated changes.
+Before editing, inspect Git state, project guidance and affected code. Work on an appropriate branch without disturbing unrelated changes. Default to one active implementation. Parallel work needs genuinely independent scope and review capacity.
+
+Define the necessary outcome and observable acceptance. For affected functionality, establish its purpose and trace the normal entry point through to each consequential output. Identify the single authoritative owner of each rule, calculation and state transition. Trace relevant failures and state boundaries, including draft, submitted and persisted data where applicable. Consider reuse or removal before adding components. A justified no-change outcome is valid.
 
 For bug fixes, reproduce the reported symptom before selecting a fix. If you cannot reproduce it, say so and label the change a suspected correction. Describe a fix as confirmed only after verifying it against the reproduced symptom.
 
@@ -28,9 +30,9 @@ When GitHub CLI (`gh`) is available and authenticated, use it for GitHub operati
 
 Tax correctness, security, privacy, user-data integrity and evidence-backed public claims take priority. Reconcile new verified risks with Linear's agreed implementation order; a historical audit severity alone does not establish a new delivery queue.
 
-Match verification effort to risk. Financial correctness, security and consequential user interactions require stronger evidence than routine changes.
+Match verification effort to risk. Ground consequential expectations independently of the implementation being tested, using primary sources, agreed contracts or invariants as appropriate. Derive financial and business-rule expectations before coding where practical. Exercise relevant boundaries and failure paths, and explore affected user journeys directly where applicable. Establish what evidence would disprove the expected behaviour.
 
-Summarise changes, checks and meaningful limitations in the PR. Use the risk-based review rule below. Merge and deployment each require explicit maintainer approval.
+Fix the cause of in-scope failures and preserve tests, validation and CI. Changes to safeguards require explicit maintainer approval and independent review.
 
 ## Scope Guardrails
 
@@ -114,13 +116,21 @@ If a Vercel CLI command cannot retrieve project settings, follow `docs/guides/OP
 - About, privacy, compliance, install
 - API routes for sending results and operational rate-limit health
 
+## Independent Review And Approval
+
+Every ticket requires an independent challenge of the evidence, assumptions and plan before implementation, and independent review of the delivered work. Use a separate review context. Claude reviews Codex-led work. Use another model for Claude-led work. Resolve material objections and obtain explicit maintainer approval of the bounded plan before editing. Seek approval for material scope changes and re-review substantive fixes.
+
+Both reviews examine purpose, rule and state authority, affected execution paths and independent evidence in proportion to risk. Use the same sequence for non-code work with evidence appropriate to the outcome. Domain guides specify what their reviews cover.
+
+Review and verification depth follow the affected paths and behaviour:
+
+- **Tier 1 — deeper review and verification:** executable tax/Director calculations, rates, financial outputs, user-input validation, APIs/email, security/privacy, storage, Sentry/analytics, dependencies and release/CI/deployment controls. These include `src/lib/tax/**`, `src/constants/taxRates.ts`, financial stores, `src/lib/security/**`, `src/lib/validation/**`, `src/app/api/**`, `src/lib/sentry*`, `.github/workflows/**`, `vercel.json` and related owners. Changes to published tax/financial/legal facts are also Tier 1 regardless of path.
+- **Tier 2 — brief review and relevant checks:** routine docs, non-statutory copy, styling and layout. Comment-only edits in protected source files are Tier 2 only when they cannot change behaviour, config, tests or consequential factual claims. Mixed-scope work is Tier 1.
+
+Changed financial results need independently grounded test expectations. Reuse existing verified fixtures where adequate.
+
 ## Pull Request Expectations
 
-**Verify in proportion to risk; don't duplicate GitHub evidence in Linear.** The tier is based on affected code and behaviour, not the implementing agent's opinion.
+Open a focused PR with changes, checks and meaningful limitations. Use the existing Codex PR review bot alongside independent review and CI. Before merge, confirm the reviewed refs cover the final substantive changes, verify current checks and resolve material findings. Request bot re-review when its result is stale after substantive changes.
 
-- **Tier 1 — other-model review required:** executable tax/Director calculations, rates, financial outputs, user-input validation, APIs/email, security/privacy, storage, Sentry/analytics, dependencies and release/CI/deployment controls. These include `src/lib/tax/**`, `src/constants/taxRates.ts`, financial stores, `src/lib/security/**`, `src/lib/validation/**`, `src/app/api/**`, `src/lib/sentry*`, `.github/workflows/**`, `vercel.json` and related owners. Changes to published tax/financial/legal facts are also Tier 1 regardless of path.
-- **Tier 2 — relevant checks and CI; review optional:** routine docs, non-statutory copy, styling and layout. Comment-only edits in protected source files are Tier 2 only when they cannot change behaviour, config, tests or consequential factual claims. Mixed-scope work is Tier 1.
-
-For Tier 1, Claude reviews Codex work and Codex reviews Claude work. Re-review only after substantive changes to logic or safety. Changed financial results need independently grounded test expectations; reuse existing verified fixtures where adequate.
-
-Open a focused PR with changes, checks and meaningful limitations. CI, diff and PR discussion suffice; no review transcripts, dated reports or separate administrative sign-offs by default. Stop for the maintainer's explicit merge permission; never auto-merge or deploy.
+Stop for explicit maintainer merge approval and never enable auto-merge. Production deployment requires separate explicit maintainer approval under [Operations](docs/guides/OPERATIONS.md#normal-change-flow).

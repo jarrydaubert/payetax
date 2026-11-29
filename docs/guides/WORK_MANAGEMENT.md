@@ -8,19 +8,17 @@ Start from the assigned issue and code. [AGENTS.md](../../AGENTS.md) defines ris
 
 ## Definition of Ready
 
-One observable sentence describing what “done” means is enough for routine issues. Start when scope and permissions are clear; ask only about genuinely blocking decisions. No readiness checklist or separate planning document.
+One observable sentence describing what “done” means is enough for routine issues. Before edits, record the bounded plan, independent reviewer and challenge verdict, and explicit maintainer approval in the Linear issue discussion. Use the authorising discussion if Linear or an issue is unavailable. Follow the [shared review policy](../../AGENTS.md#independent-review-and-approval). A short discussion entry suffices.
 
 ## Definition of Done
 
-For implementation work: achieve the agreed outcome, run appropriate checks, obtain [risk-based review](../../AGENTS.md#pull-request-expectations) where required, and get maintainer approval to merge. The PR and CI are the record: no duplicated reports, hashes or Linear completion commentary.
+Achieve the agreed outcome and complete the [shared review and approval sequence](../../AGENTS.md#independent-review-and-approval). The PR and CI hold implementation evidence. Record evidence for non-code work in the issue or authorising discussion.
 
-Mark implementation Done after an accepted merge. Keep genuinely separate production/provider verification under its own issue (for example [JGF-5](https://linear.app/jgf-projects/issue/JGF-5)); don't hold completed code changes open for unrelated external checks. Never claim production verification based on CI.
+After an approved merge, check the actual merged revision, the issue outcome and affected references. Record any remaining acceptance in the PR and reconcile the Linear status. Mark implementation Done when the agreed issue outcome is met. Keep separate production or provider verification under its existing owner (for example [JGF-5](https://linear.app/jgf-projects/issue/JGF-5)). Production verification requires evidence from the deployment.
 
 ## Correctness-critical review
 
-Tax, financial, security and privacy changes retain source-grounded checks and Tier 1 other-model review. Check changed financial results against independent official evidence, not generated golden masters alone. Re-review after material logic/safety fixes, not cosmetic changes.
-
-Routine Tier 2 work needs no independent model review.
+Use [the shared review policy](../../AGENTS.md#independent-review-and-approval) and the relevant [verification guidance](TESTING.md).
 
 ## Linear states and PR relationships
 
@@ -31,4 +29,4 @@ Routine Tier 2 work needs no independent model review.
 
 ## Merge and external completion
 
-Only the maintainer authorises merges, production deployments, provider/credential changes and historical-data deletion. [OPERATIONS.md](OPERATIONS.md) owns release verification. Remove paperwork, not checks.
+[AGENTS.md](../../AGENTS.md#pull-request-expectations) governs merge and deployment approval. Only the maintainer authorises provider or credential changes and historical-data deletion. [OPERATIONS.md](OPERATIONS.md) owns release verification.
