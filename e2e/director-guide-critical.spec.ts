@@ -186,6 +186,36 @@ function standardCompanyDatesConfirmation(page: Page) {
   return page.getByRole('checkbox', { name: /I checked the start and end with HMRC/ });
 }
 
+function editAmountAndMaybeDownload(input: Locator, amount: number, tryDownloading = false) {
+  // Dispatch the edit and click in one task, before React can remove the stale control.
+  return input.evaluate(
+    (field, { amount, tryDownloading }) => {
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
+      if (!setter) throw new Error('Missing native input setter');
+      const download = [...document.querySelectorAll('button')].find((button) =>
+        button.textContent?.includes('Download .ics'),
+      );
+      setter.call(field, String(amount));
+      field.dispatchEvent(new Event('input', { bubbles: true }));
+      if (!tryDownloading) return 0;
+      if (!download) throw new Error('Missing the previous scenario calendar button');
+      let downloads = 0;
+      const createObjectURL = URL.createObjectURL;
+      try {
+        URL.createObjectURL = (blob) => {
+          downloads += 1;
+          return createObjectURL(blob);
+        };
+        download.click();
+      } finally {
+        URL.createObjectURL = createObjectURL;
+      }
+      return downloads;
+    },
+    { amount, tryDownloading },
+  );
+}
+
 async function dragScenarioSlider(page: Page, testId: string, fraction: number) {
   const track = page.getByTestId(testId).filter({ visible: true });
   const thumb = track.getByRole('slider');
@@ -243,36 +273,6 @@ test.describe('Director result currentness @critical', () => {
     await standardCompanyDatesConfirmation(page).check();
     await expect(page.getByRole('button', { name: 'Download .ics' })).toBeVisible();
     await expect(profit(page, '£80,000')).toBeVisible();
-  }
-
-  function editScenarioB(page: Page, tryDownloading = false) {
-    // Dispatch the input as one browser task so the paused clock need not run actionability RAFs.
-    return page
-      .getByTestId('director-revenue-input')
-      .first()
-      .evaluate((input, tryDownloading) => {
-        const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
-        if (!setter) throw new Error('Missing native input setter');
-        const download = [...document.querySelectorAll('button')].find((button) =>
-          button.textContent?.includes('Download .ics'),
-        );
-        setter.call(input, '120000');
-        input.dispatchEvent(new Event('input', { bubbles: true }));
-        if (!tryDownloading) return 0;
-        if (!download) throw new Error('Missing the previous scenario calendar button');
-        let downloads = 0;
-        const createObjectURL = URL.createObjectURL;
-        try {
-          URL.createObjectURL = (blob) => {
-            downloads += 1;
-            return createObjectURL(blob);
-          };
-          download.click();
-        } finally {
-          URL.createObjectURL = createObjectURL;
-        }
-        return downloads;
-      }, tryDownloading);
   }
 
   function profit(page: Page, amount: string) {
@@ -548,10 +548,27 @@ test.describe('Director result currentness @critical', () => {
     page,
   }, testInfo) => {
     await showScenarioA(page);
+    await page
+      .getByText('First, short or split accounts, or unsure which period to use?', {
+        exact: true,
+      })
+      .click();
+    await expect(
+      page.getByRole('link', { name: 'Check your Corporation Tax periods', exact: true }),
+    ).toBeVisible();
+    const breakdowns = page.getByRole('button', { name: 'Breakdowns' });
+    if (await breakdowns.isVisible()) await breakdowns.click();
+    await expect(profit(page, '£80,000')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Email My Results' })).toBeEnabled();
+    await expect(page.getByRole('button', { name: 'Download .ics' })).toBeVisible();
     const now = new Date();
     await page.clock.install({ time: now });
     await page.clock.pauseAt(new Date(now.getTime() + 1000));
-    const staleDownloads = await editScenarioB(page, true);
+    const staleDownloads = await editAmountAndMaybeDownload(
+      page.getByTestId('director-revenue-input').first(),
+      120000,
+      true,
+    );
 
     await expectResultsWithheld(page);
     await expect(
@@ -684,7 +701,7 @@ test.describe('Director result currentness @critical', () => {
     await page
       .locator('html')
       .evaluate((html, attribute) => html.setAttribute(attribute, ''), faultAttribute);
-    await editScenarioB(page);
+    await editAmountAndMaybeDownload(page.getByTestId('director-revenue-input').first(), 120000);
     await expect(page.locator('html')).toHaveAttribute(faultAttribute, '');
     if (!(await currentCalculateButton(page).isVisible())) await ensureInputsPanelIsVisible(page);
     await currentCalculateButton(page).click();
@@ -1783,6 +1800,14 @@ test('JGF-37 / JGF-170 C: uses only the submitted cash and reserves to cap the d
     (Number.isInteger(value) ? referenceWholePounds : poundsAndPence).format(value);
   const { blank, explicitZero, payable, exhausted, bufferShort, zeroBank, withPayroll } =
     contractor.cash;
+  const confirmation = standardCompanyDatesConfirmation(page);
+  const calendar = page.getByRole('button', { name: 'Download .ics' });
+  const expectWithheld = async (message: string) => {
+    await expect(panel).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Email My Results' })).toHaveCount(0);
+    await expect(calendar).toHaveCount(0);
+    await expect(page.getByRole('status').filter({ hasText: message })).toBeVisible();
+  };
   const expectDraw = async (
     expected: (typeof contractor.cash)[keyof typeof contractor.cash]['expected'],
   ) => {
@@ -1836,15 +1861,31 @@ test('JGF-37 / JGF-170 C: uses only the submitted cash and reserves to cap the d
     }),
   ).toBeVisible();
 
+  await confirmation.check();
+  await expect(calendar).toBeVisible();
   await ensureInputsPanelIsVisible(page, bank);
-  await fillCurrencyInput(commitments, payable.input.additionalCommittedCash);
+  const staleDownloads = await editAmountAndMaybeDownload(
+    commitments,
+    payable.input.additionalCommittedCash,
+    true,
+  );
+  expect(staleDownloads).toBe(0);
   await expect(bank).toHaveValue(currency(blank.input.cashInBank));
+  await closeInputsPanelIfOpen(page);
+  await expectWithheld('Select Calculate in Your Numbers');
+
+  await ensureInputsPanelIsVisible(page, bank);
+  await replaceText(commitments, '');
+  await commitments.blur();
   await closeInputsPanelIfOpen(page);
   await expectDraw(blank.expected);
   await expect(panel).toContainText('Additional commitments were left blank');
-  await expect(
-    page.getByRole('status').filter({ hasText: 'Showing results from your last calculation' }),
-  ).toBeVisible();
+  await expect(confirmation).not.toBeChecked();
+  await confirmation.check();
+  await expect(calendar).toBeVisible();
+
+  await ensureInputsPanelIsVisible(page, bank);
+  await fillCurrencyInput(commitments, payable.input.additionalCommittedCash);
   await calculateAndView(page);
   await expectDraw(payable.expected);
   await expect(panel).toContainText(
@@ -1859,6 +1900,11 @@ test('JGF-37 / JGF-170 C: uses only the submitted cash and reserves to cap the d
   await expect(
     page.getByRole('alert').filter({ hasText: 'Check 1 field before calculating.' }),
   ).toBeVisible();
+  await closeInputsPanelIfOpen(page);
+  await expectWithheld('Results are paused until every amount is valid');
+
+  await ensureInputsPanelIsVisible(page, bank);
+  await fillCurrencyInput(commitments, payable.input.additionalCommittedCash);
   await closeInputsPanelIfOpen(page);
   await expectDraw(payable.expected);
 
@@ -1961,7 +2007,7 @@ test.describe('Director Intelligence currency inputs @critical', () => {
     await expect(revenueInput).not.toHaveAttribute('aria-invalid', 'true');
   });
 
-  test('summarizes multiple invalid inputs and publishes corrected figures only on Calculate @critical', async ({
+  test('summarizes invalid inputs and restores an exact revert while requiring Calculate for changes @critical', async ({
     page,
   }) => {
     await openDirectorGuide(page);
@@ -1973,9 +2019,9 @@ test.describe('Director Intelligence currency inputs @critical', () => {
     const pension = page
       .getByRole('textbox', { name: 'Employer Pension' })
       .filter({ visible: true });
-    const emailCta = page.getByRole('button', { name: 'Email My Results' });
+    const emailCta = page.getByRole('button', { name: 'Email My Results', includeHidden: true });
     const recommendation = page.locator('[data-director-section="director-recommendation"]');
-    const calendar = page.getByRole('button', { name: 'Download .ics' });
+    const calendar = page.getByRole('button', { name: 'Download .ics', includeHidden: true });
     const sidebarEmail = page
       .getByRole('button', { name: 'Email Results', exact: true, includeHidden: true })
       .first();
@@ -2051,16 +2097,27 @@ test.describe('Director Intelligence currency inputs @critical', () => {
     await fillCurrencyInput(expensesInput, 20000);
     await periodEnd.fill('2026-12-31');
     await expect(summary).toHaveCount(0);
-    await expect(recommendation).toHaveCount(0);
-    await expect(emailCta).toHaveCount(0);
+    await closeInputsPanelIfOpen(page);
+    await expect(recommendation).toBeVisible();
+    await expect(
+      detailRowValue(page, 'Company Allocation', 'Profit after business expenses'),
+    ).toHaveText('£80,000.00');
+    await expect(emailCta).toBeEnabled();
+    await expect(sidebarEmail).toBeEnabled();
     await expect(calendar).toHaveCount(0);
+    await expect(standardCompanyDatesConfirmation(page)).not.toBeChecked();
+    await standardCompanyDatesConfirmation(page).check();
+    await expect(calendar).toBeVisible();
 
+    await ensureInputsPanelIsVisible(page);
+    await page.getByRole('button', { name: 'Full Inputs', exact: true }).click();
     await periodEnd.fill('2026-1');
     await fillCurrencyInput(page.getByRole('textbox', { name: 'Your Current Salary' }), 500);
     await expect(summary).toHaveCount(0);
+    await expect(recommendation).toHaveCount(0);
     await periodEnd.fill('2026-12-31');
     await page.getByRole('button', { name: 'Reset Draft', exact: true }).click();
-    await expect(recommendation).toHaveCount(0);
+    await expect(recommendation).toBeVisible();
 
     await page.getByRole('button', { name: 'Monthly', exact: true }).click();
     await expect(
@@ -2069,6 +2126,9 @@ test.describe('Director Intelligence currency inputs @critical', () => {
     await page.getByRole('button', { name: 'Annual', exact: true }).click();
     await fillCurrencyInput(revenueInput, 120000);
     await fillCurrencyInput(expensesInput, 25000);
+    await expect(recommendation).toHaveCount(0);
+    await expect(emailCta).toHaveCount(0);
+    await expect(calendar).toHaveCount(0);
     await calculateAndView(page);
     await expect(recommendation).toBeVisible();
     await expect(
@@ -2321,8 +2381,14 @@ test.describe('Director input help @critical', () => {
     await periodEnd.fill('2026-02-29');
     await expect(periodEnd).toHaveAccessibleDescription(/Enter a valid date/);
     await currentCalculateButton(page).click();
+    const summary = page
+      .getByRole('alert')
+      .filter({ hasText: 'Check 1 field before calculating.' });
+    await expect(summary).toBeFocused();
     await expect(
-      page.getByRole('alert').filter({ hasText: 'Enter a valid company accounting period end' }),
+      summary
+        .locator('..')
+        .getByRole('button', { name: 'Company Accounting Period End', exact: true }),
     ).toBeVisible();
     await closeInputsPanelIfOpen(page);
     await expect(keyDates).toHaveCount(0);
@@ -2330,6 +2396,7 @@ test.describe('Director input help @critical', () => {
 
     await ensureInputsPanelIsVisible(page);
     await periodEnd.fill('2027-01-31');
+    await expect(keyDates).toHaveCount(0);
     await calculateAndView(page);
     await expect(confirmation).toHaveAccessibleName(/ending 31 Jan 2027/);
     await expect(confirmation).not.toBeChecked();

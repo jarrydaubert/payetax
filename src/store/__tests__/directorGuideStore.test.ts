@@ -462,7 +462,10 @@ describe('DirectorGuideStore', () => {
       expect(state.strategyComparison).toBe(store.strategyComparison);
       expect(state.calculatedFormData).toBe(store.calculatedFormData);
       expect(hasCurrentDirectorResults(state)).toBe(false);
-      expect(state.error).toBe('Enter your annual revenue and business expenses.');
+      expect(state.fieldValidationSummary?.fields).toEqual(['revenue']);
+
+      store.setRevenue(store.formData.revenue);
+      expect(hasCurrentDirectorResults(useDirectorGuideStore.getState())).toBe(true);
     });
 
     it('retains invalid draft text and never calls the engine for an invalid attempt', () => {
@@ -478,7 +481,53 @@ describe('DirectorGuideStore', () => {
       expect(state.calculatedFormData).toBe(store.calculatedFormData);
       expect(hasCurrentDirectorResults(state)).toBe(false);
       expect(state.inputErrors.ytdSalary).toEqual(INVALID);
-      expect(state.error).toBe('Please correct the highlighted amounts');
+      expect(state.fieldValidationSummary?.fields).toEqual(['ytdSalary']);
+    });
+
+    it('withholds commitments drafts and restores the exact valid submission on revert', () => {
+      const actions = useDirectorGuideStore.getState();
+      actions.setMode('monthly');
+      actions.setRegion('rUK');
+      actions.setMonthlyIncome(1600);
+      actions.setMonthlyExpenses(300);
+      actions.calculate();
+      const submitted = useDirectorGuideStore.getState().calculatedFormData;
+      expect(hasCurrentDirectorResults(useDirectorGuideStore.getState())).toBe(true);
+
+      actions.setAdditionalCommittedCash(1500);
+      expect(hasCurrentDirectorResults(useDirectorGuideStore.getState())).toBe(false);
+      actions.setAdditionalCommittedCash(undefined);
+      expect(hasCurrentDirectorResults(useDirectorGuideStore.getState())).toBe(true);
+
+      actions.setInputError('additionalCommittedCash', INVALID);
+      // Invalid text can leave the underlying parsed amount unchanged.
+      expect(useDirectorGuideStore.getState().formData.additionalCommittedCash).toBeUndefined();
+      expect(hasCurrentDirectorResults(useDirectorGuideStore.getState())).toBe(false);
+      actions.calculate();
+      expect(useDirectorGuideStore.getState().fieldValidationSummary?.fields).toEqual([
+        'additionalCommittedCash',
+      ]);
+      expect(hasCurrentDirectorResults(useDirectorGuideStore.getState())).toBe(false);
+      actions.setInputError('additionalCommittedCash', null);
+      expect(useDirectorGuideStore.getState().calculatedFormData).toBe(submitted);
+      expect(hasCurrentDirectorResults(useDirectorGuideStore.getState())).toBe(true);
+      expect(mockCalculateStrategyComparison).toHaveBeenCalledTimes(1);
+    });
+
+    it('restores eligibility when the submitted student loan choices are selected again', () => {
+      const actions = useDirectorGuideStore.getState();
+      actions.toggleStudentLoanPlan('plan2');
+      actions.toggleStudentLoanPlan('postgrad');
+      calculateCompleteResult();
+
+      actions.toggleStudentLoanPlan('plan2');
+      expect(hasCurrentDirectorResults(useDirectorGuideStore.getState())).toBe(false);
+      actions.toggleStudentLoanPlan('plan2');
+      const state = useDirectorGuideStore.getState();
+      expect(state.formData.studentLoanPlans).toEqual(['postgrad', 'plan2']);
+      expect(state.calculatedFormData?.studentLoanPlans).toEqual(['plan2', 'postgrad']);
+      expect(hasCurrentDirectorResults(state)).toBe(true);
+      expect(mockCalculateStrategyComparison).toHaveBeenCalledTimes(1);
     });
 
     it('validates the fields used by the selected mode and retains the other draft', () => {
@@ -620,11 +669,23 @@ describe('DirectorGuideStore', () => {
       expect(failed.error).toBe('Calculation failed');
       expect(hasCurrentDirectorResults(failed)).toBe(false);
 
+      actions.setInputError('additionalCommittedCash', INVALID);
+      actions.calculate();
+      expect(useDirectorGuideStore.getState().fieldValidationSummary?.fields).toEqual([
+        'additionalCommittedCash',
+      ]);
+      actions.setInputError('additionalCommittedCash', null);
+      actions.setMonthlyIncome(5000);
+      const reverted = useDirectorGuideStore.getState();
+      expect(reverted.error).toBe('Calculation failed');
+      expect(hasCurrentDirectorResults(reverted)).toBe(false);
+
       const persisted = JSON.parse(localStorage.getItem(DIRECTOR_STORAGE_KEY) ?? '{}').state;
       expect(persisted).not.toHaveProperty('calculatedFormData');
       expect(persisted).not.toHaveProperty('calculatedDraftScenario');
       expect(persisted).not.toHaveProperty('yourSetupDraft');
 
+      actions.setMonthlyIncome(6000);
       actions.calculate();
       expect(useDirectorGuideStore.getState()).toMatchObject({
         monthlyModeOutput: { projectedRevenue: 72000 },
@@ -636,10 +697,24 @@ describe('DirectorGuideStore', () => {
     });
 
     it('reset clears input errors and advances the input revision', () => {
+      calculateCompleteResult();
+      const submitted = useDirectorGuideStore.getState().formData;
       const before = useDirectorGuideStore.getState().inputRevision;
       useDirectorGuideStore.getState().setInputError('revenue', INVALID);
+      useDirectorGuideStore.getState().calculate();
 
       useDirectorGuideStore.getState().reset();
+      const reset = useDirectorGuideStore.getState();
+      expect(reset).toMatchObject({
+        calculatedFormData: null,
+        strategyComparison: null,
+        error: null,
+        fieldValidationSummary: null,
+      });
+      reset.setRegion('rUK');
+      reset.setRevenue(submitted.revenue);
+      reset.setExpenses(submitted.expenses);
+      expect(hasCurrentDirectorResults(useDirectorGuideStore.getState())).toBe(false);
 
       const state = useDirectorGuideStore.getState();
       expect(state.inputErrors).toEqual({});

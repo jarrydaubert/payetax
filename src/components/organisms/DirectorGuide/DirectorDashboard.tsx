@@ -61,7 +61,6 @@ import {
   useDirectorGuideActions,
   useDirectorGuideStore,
   useHasDirectorInputErrors,
-  useHasUnsubmittedDirectorCommitment,
   useMonthlyModeOutput,
   useStrategyComparison,
   useSubmittedDirectorForm,
@@ -86,7 +85,6 @@ export function DirectorDashboard() {
   const monthlyModeOutput = useMonthlyModeOutput();
   const { activeScenario, financials, isProfitWhatIfActive } = useActiveDirectorScenario();
   const hasInputErrors = useHasDirectorInputErrors();
-  const hasUnsubmittedCommitment = useHasUnsubmittedDirectorCommitment();
   const calculationError = useDirectorError();
   const hasPreviousSubmission = useDirectorGuideStore((state) => state.strategyComparison !== null);
   const { calculate, reset } = useDirectorGuideActions();
@@ -343,15 +341,13 @@ export function DirectorDashboard() {
                   : 'mb-3 text-sm text-muted-foreground',
               )}
             >
-              {hasComparison && hasUnsubmittedCommitment
-                ? 'Showing results from your last calculation. Check the committed cash amount and select Calculate to update.'
-                : hasInputErrors
-                  ? 'Results are paused until every amount is valid. Check the amounts in Your Numbers.'
-                  : hasComparison
-                    ? 'Results are up to date.'
-                    : calculationError || hasPreviousSubmission
-                      ? 'Select Calculate in Your Numbers to see current results.'
-                      : ''}
+              {hasInputErrors
+                ? 'Results are paused until every amount is valid. Check the amounts in Your Numbers.'
+                : hasComparison
+                  ? 'Results are up to date.'
+                  : calculationError || hasPreviousSubmission
+                    ? 'Select Calculate in Your Numbers to see current results.'
+                    : ''}
             </p>
             {hasComparison && formData ? (
               <div className='space-y-6'>
