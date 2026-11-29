@@ -2019,9 +2019,9 @@ test.describe('Director Intelligence currency inputs @critical', () => {
     const pension = page
       .getByRole('textbox', { name: 'Employer Pension' })
       .filter({ visible: true });
-    const emailCta = page.getByRole('button', { name: 'Email My Results' });
+    const emailCta = page.getByRole('button', { name: 'Email My Results', includeHidden: true });
     const recommendation = page.locator('[data-director-section="director-recommendation"]');
-    const calendar = page.getByRole('button', { name: 'Download .ics' });
+    const calendar = page.getByRole('button', { name: 'Download .ics', includeHidden: true });
     const sidebarEmail = page
       .getByRole('button', { name: 'Email Results', exact: true, includeHidden: true })
       .first();
@@ -2110,6 +2110,7 @@ test.describe('Director Intelligence currency inputs @critical', () => {
     await expect(calendar).toBeVisible();
 
     await ensureInputsPanelIsVisible(page);
+    await page.getByRole('button', { name: 'Full Inputs', exact: true }).click();
     await periodEnd.fill('2026-1');
     await fillCurrencyInput(page.getByRole('textbox', { name: 'Your Current Salary' }), 500);
     await expect(summary).toHaveCount(0);
@@ -2395,7 +2396,7 @@ test.describe('Director input help @critical', () => {
 
     await ensureInputsPanelIsVisible(page);
     await periodEnd.fill('2027-01-31');
-    await expect(downloadButton).toHaveCount(0);
+    await expect(keyDates).toHaveCount(0);
     await calculateAndView(page);
     await expect(confirmation).toHaveAccessibleName(/ending 31 Jan 2027/);
     await expect(confirmation).not.toBeChecked();
