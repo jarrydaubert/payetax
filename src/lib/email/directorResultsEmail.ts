@@ -8,6 +8,7 @@
  */
 
 import {
+  DIRECTOR_ANNUAL_COMPANY_BASIS,
   DIRECTOR_BUDGET_NOTE,
   type DirectorFinancialPresentation,
 } from '@/lib/directorFinancialPresentation';
@@ -85,7 +86,8 @@ export function generateDirectorEmailText({
 
   return `
 DIRECTOR TAX STRATEGY REPORT - PayeTax
-${year}
+Personal tax year: ${year}
+${DIRECTOR_ANNUAL_COMPANY_BASIS}
 ${'='.repeat(50)}
 
 EXECUTIVE SUMMARY
@@ -218,11 +220,11 @@ export function generateDirectorEmailHtml({
             <td class="email-card" style="padding: 32px; border: 1px solid #cec6b7; background-color: #fffdf7;">
               <div style="margin-bottom: 18px;">
                 <span style="display: inline-block; border: 1px solid #123a66; background-color: #f2eee4; color: #123a66; font-family: Menlo, Consolas, monospace; font-size: 11px; font-weight: 700; letter-spacing: 2px; padding: 7px 10px; text-transform: uppercase;">Recommended Strategy</span>
-                <span style="display: inline-block; margin-left: 10px; color: #536174; font-size: 13px;">Tax year ${safeTaxYear}</span>
+                <span style="display: inline-block; margin-left: 10px; color: #536174; font-size: 13px;">Personal tax year ${safeTaxYear}</span>
               </div>
 
               <h2 class="email-title" style="margin: 0 0 10px; color: #07111f; font-family: Georgia, 'Times New Roman', serif; font-size: 42px; font-weight: 700; line-height: 1.02;">${safeStrategyName}</h2>
-              <p style="margin: 0 0 24px; color: #465468; font-size: 16px; line-height: 1.55;">Estimated salary and dividend extraction based on the company profit details supplied in Director Intelligence.</p>
+              <p style="margin: 0 0 24px; color: #465468; font-size: 16px; line-height: 1.55;">${DIRECTOR_ANNUAL_COMPANY_BASIS}</p>
               ${companyShortfall ? `<p style="margin: 0 0 24px; color: #a6453c; font-size: 16px; line-height: 1.55;">${escapeHtml(companyShortfall)}</p>` : ''}
               ${minimumSalaryShortfall ? `<p style="margin: 0 0 24px; color: #a6453c; font-size: 16px; line-height: 1.55;">${escapeHtml(minimumSalaryShortfall)}</p>` : ''}
 

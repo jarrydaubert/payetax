@@ -396,6 +396,14 @@ describe('Director Intelligence calculator components', () => {
 
       try {
         render(<KeyDates />);
+        expect(screen.queryByText('Corporation Tax payment (standard)')).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: /Download \.ics/i })).not.toBeInTheDocument();
+        expect(createObjectURLMock).not.toHaveBeenCalled();
+
+        fireEvent.click(
+          screen.getByRole('checkbox', { name: /I checked the start and end with HMRC/ }),
+        );
+        expect(screen.getByText('1 Oct 2027')).toBeInTheDocument();
         const download = screen.getByRole('button', { name: /Download \.ics/i });
         fireEvent.click(download);
 

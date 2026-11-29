@@ -20,6 +20,7 @@ import { formatCurrency } from '../src/lib/utils';
 import type { DirectorEmailInput } from '../src/lib/validation/emailValidation';
 import {
   contractor,
+  firstAccounts,
   lossMakingStudio,
   recruiter,
   referenceTaxYear,
@@ -181,6 +182,10 @@ function currentCalculateButton(page: Page) {
   return page.getByRole('button', { name: 'Calculate', exact: true });
 }
 
+function standardCompanyDatesConfirmation(page: Page) {
+  return page.getByRole('checkbox', { name: /I checked the start and end with HMRC/ });
+}
+
 async function dragScenarioSlider(page: Page, testId: string, fraction: number) {
   const track = page.getByTestId(testId).filter({ visible: true });
   const thumb = track.getByRole('slider');
@@ -235,6 +240,7 @@ test.describe('Director result currentness @critical', () => {
       .fill('2026-12-31');
     await calculateAndView(page);
     await expect(page.getByRole('button', { name: 'Email My Results' })).toBeEnabled();
+    await standardCompanyDatesConfirmation(page).check();
     await expect(page.getByRole('button', { name: 'Download .ics' })).toBeVisible();
     await expect(profit(page, '£80,000')).toBeVisible();
   }
@@ -290,7 +296,10 @@ test.describe('Director result currentness @critical', () => {
     await expect(
       page.getByRole('status').filter({ hasText: 'Results are up to date.' }),
     ).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Download .ics' })).toBeVisible();
+    const calendar = page.getByRole('button', { name: 'Download .ics' });
+    await expect(calendar).toHaveCount(0);
+    await standardCompanyDatesConfirmation(page).check();
+    await expect(calendar).toBeVisible();
     const email = page.getByRole('button', { name: 'Email My Results' });
     await expect(email).toBeEnabled();
     await email.click();
@@ -351,6 +360,7 @@ test.describe('Director result currentness @critical', () => {
         });
       await expect(card).toContainText('Displayed Result');
       await expect(page.getByRole('button', { name: 'Email My Results' })).toBeDisabled();
+      await standardCompanyDatesConfirmation(page).check();
       await expect(page.getByRole('button', { name: 'Download .ics' })).toBeVisible();
     }
 
@@ -1981,6 +1991,7 @@ test.describe('Director Intelligence currency inputs @critical', () => {
     ).toHaveText('£80,000.00');
     await expect(emailCta).toBeEnabled();
     await expect(sidebarEmail).toBeEnabled();
+    await standardCompanyDatesConfirmation(page).check();
     await expect(calendar).toBeVisible();
 
     await ensureInputsPanelIsVisible(page);
@@ -2065,6 +2076,7 @@ test.describe('Director Intelligence currency inputs @critical', () => {
     ).toHaveText('£95,000.00');
     await expect(emailCta).toBeEnabled();
     await expect(sidebarEmail).toBeEnabled();
+    await standardCompanyDatesConfirmation(page).check();
     await expect(calendar).toBeVisible();
 
     await ensureInputsPanelIsVisible(page);
@@ -2247,7 +2259,7 @@ test.describe('Director input help @critical', () => {
     await expect(page.getByRole('dialog', { name: 'Your Numbers' })).toBeVisible();
   });
 
-  test('DI-07: the calendar requires a valid explicit accounting period end @critical', async ({
+  test('JGF-172: standard company dates require confirmation for the submitted period @critical', async ({
     page,
   }) => {
     await openDirectorGuide(page);
@@ -2258,7 +2270,7 @@ test.describe('Director input help @critical', () => {
 
     const keyDates = page.locator('[data-director-section="director-key-dates"]');
     const downloadButton = keyDates.getByRole('button', { name: 'Download .ics' });
-    await expect(keyDates).toContainText('Enter your accounting period end');
+    await expect(keyDates).toContainText('For standard reminders, enter the period end');
     await expect(downloadButton).toHaveCount(0);
     const personalDate = keyDates
       .getByText(/Self Assessment \(/)
@@ -2274,9 +2286,17 @@ test.describe('Director input help @critical', () => {
     await ensureInputsPanelIsVisible(page);
     await periodEnd.fill('2026-12-31');
     await calculateAndView(page);
+    const confirmation = standardCompanyDatesConfirmation(page);
+    await expect(confirmation).toHaveAccessibleName(/ending 31 Dec 2026/);
+    await expect(confirmation).not.toBeChecked();
+    await expect(keyDates).not.toContainText('1 Oct 2027');
+    await expect(downloadButton).toHaveCount(0);
+    await confirmation.check();
     await expect(keyDates).toContainText('1 Oct 2027');
     await expect(keyDates).toContainText('31 Dec 2027');
     await expect(personalDate).toHaveText(expectedPersonalDate);
+    await confirmation.press('Tab');
+    await expect(downloadButton).toBeFocused();
 
     const downloadPromise = page.waitForEvent('download');
     await downloadButton.click();
@@ -2292,6 +2312,11 @@ test.describe('Director input help @critical', () => {
     expect(calendar).toContain('UID:self-assessment-20280131@payetax.co.uk\r\n');
     expect(calendar).toContain('DTSTART;VALUE=DATE:20280131\r\nDTEND;VALUE=DATE:20280201\r\n');
 
+    await confirmation.uncheck();
+    await expect(keyDates).not.toContainText('1 Oct 2027');
+    await expect(downloadButton).toHaveCount(0);
+    await confirmation.check();
+
     await ensureInputsPanelIsVisible(page);
     await periodEnd.fill('2026-02-29');
     await expect(periodEnd).toHaveAccessibleDescription(/Enter a valid date/);
@@ -2302,6 +2327,60 @@ test.describe('Director input help @critical', () => {
     await closeInputsPanelIfOpen(page);
     await expect(keyDates).toHaveCount(0);
     await expect(downloadButton).toHaveCount(0);
+
+    await ensureInputsPanelIsVisible(page);
+    await periodEnd.fill('2027-01-31');
+    await calculateAndView(page);
+    await expect(confirmation).toHaveAccessibleName(/ending 31 Jan 2027/);
+    await expect(confirmation).not.toBeChecked();
+    await expect(downloadButton).toHaveCount(0);
+  });
+
+  test('JGF-172: uses records guidance for first accounts before entering figures @critical', async ({
+    page,
+  }) => {
+    await openDirectorGuide(page);
+    await closeInputsPanelIfOpen(page);
+    await page.getByText('First, short or split accounts, or unsure which period to use?').click();
+    await expect(
+      page.getByRole('link', { name: 'Check your Corporation Tax periods' }),
+    ).toHaveAttribute('href', 'https://www.gov.uk/corporation-tax-accounting-period');
+    await expect(
+      page.getByRole('link', { name: 'Check first accounts and returns' }),
+    ).toBeVisible();
+    await expect(page.getByText(/check which period HMRC applied/)).toBeVisible();
+    const comparison = page.getByRole('region', { name: 'Strategy comparison' });
+    await expect(comparison).toHaveCount(0);
+
+    await ensureInputsPanelIsVisible(page);
+    await expect(
+      page.getByText(/Use sales and business costs for the same full 12-month/).filter({
+        visible: true,
+      }),
+    ).toBeVisible();
+    await fillCurrencyInput(
+      visibleInputByTestId(page, 'director-revenue-input'),
+      firstAccounts.input.revenue,
+    );
+    await fillCurrencyInput(
+      visibleInputByTestId(page, 'director-expenses-input'),
+      firstAccounts.input.expenses,
+    );
+    await selectEngland(page);
+    await page
+      .getByRole('textbox', { name: 'Company Accounting Period End' })
+      .filter({ visible: true })
+      .fill(firstAccounts.input.accountingPeriodEnd);
+    await expect(comparison).toHaveCount(0);
+    await calculateAndView(page);
+    await expect(comparison).toBeVisible();
+    await expect(page.getByText(/This planning estimate assumes one full 12-month/)).toBeVisible();
+    await expect(standardCompanyDatesConfirmation(page)).not.toBeChecked();
+    await expect(page.getByText('Corporation Tax payment (standard)', { exact: true })).toHaveCount(
+      0,
+    );
+    await expect(page.getByText('Company Tax Return (standard)', { exact: true })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Download .ics' })).toHaveCount(0);
   });
 
   test('material Director estimate warnings appear with results', async ({ page }) => {
