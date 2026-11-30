@@ -90,7 +90,11 @@ describe('DirectorDashboard (Survival Mode)', () => {
     render(<DirectorDashboard />);
 
     expect(screen.getByTestId('director-survival-mode')).toBeInTheDocument();
-    expect(screen.getByText('Survival Mode')).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        /projected loss before director payroll|no projected profit before director payroll/i,
+      ),
+    ).toBeInTheDocument();
     expect(screen.getAllByText('Key Dates').length).toBeGreaterThan(0);
 
     // These are only meaningful when there is positive profit.

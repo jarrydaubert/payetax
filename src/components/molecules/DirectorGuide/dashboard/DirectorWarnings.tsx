@@ -4,7 +4,7 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { useActiveDirectorScenario } from '@/components/molecules/DirectorGuide/calculator/useActiveDirectorScenario';
 import { CURRENT_TAX_YEAR, CURRENT_TAX_YEAR_DISPLAY, TAX_RATES } from '@/constants/taxRates';
-import { getSection455Rate, type SafeDrawResult } from '@/lib/tax';
+import { getSection455Rate, roundToPence, type SafeDrawResult } from '@/lib/tax';
 import { DIRECTOR_GUIDE_BUSINESS_THRESHOLDS } from '@/lib/tax/businessThresholds';
 import { cn, formatCurrency } from '@/lib/utils';
 import {
@@ -55,9 +55,27 @@ type WarningFormData = Pick<
   | 'hasOtherPAYEEmployment'
 >;
 
-export function DirectorWarnings({ monthlyDraw }: { monthlyDraw?: SafeDrawResult | null }) {
+const decisionWarnings = new Set([
+  's455',
+  'overdrawn',
+  'dla',
+  'salary-paid',
+  'dividends-paid',
+  'distributable',
+  'pension-limit',
+]);
+
+export function DirectorWarnings({
+  monthlyDraw,
+  placement = 'decision',
+  children,
+}: {
+  monthlyDraw?: SafeDrawResult | null;
+  placement?: 'decision' | 'guidance';
+  children?: ReactNode;
+}) {
   const formData = useSubmittedDirectorForm();
-  const { activeScenario, profitWhatIfPercent } = useActiveDirectorScenario();
+  const { activeScenario, comparison, profitWhatIfPercent } = useActiveDirectorScenario();
   const monthlyModeOutput = useMonthlyModeOutput();
   if (!formData) return null;
 
@@ -65,12 +83,19 @@ export function DirectorWarnings({ monthlyDraw }: { monthlyDraw?: SafeDrawResult
   const salary = activeScenario?.salary ?? 0;
   const dividends = activeScenario?.dividends ?? 0;
   const isMonthlyMode = formData.mode === 'monthly';
+  const modelsDividends =
+    Boolean(
+      comparison &&
+        comparison.grossProfit > 0 &&
+        Object.values(comparison.strategies).some((strategy) => (strategy?.dividends ?? 0) > 0),
+    ) || dividends > 0;
 
   const warnings = buildWarnings({
     hasResults,
     salary,
     dividends,
     totalIncome: hasResults ? formData.otherIncome + salary + dividends : 0,
+    modelsDividends,
     alreadyTaken: formData.ytdSalary + formData.ytdDividends + formData.ytdDrawings,
     grossExtraction: salary + dividends,
     personalTax: activeScenario
@@ -79,34 +104,51 @@ export function DirectorWarnings({ monthlyDraw }: { monthlyDraw?: SafeDrawResult
     formData,
     monthlyDraw: monthlyModeOutput ? monthlyDraw : null,
     isMonthlyMode,
-  }).filter((warning) => warning.show);
+  }).filter(
+    (warning) =>
+      warning.show &&
+      (warning.inline ?? decisionWarnings.has(warning.id)) === (placement === 'decision'),
+  );
+
+  if (placement === 'decision') {
+    if (warnings.length === 0 && !children) return null;
+
+    return (
+      <section aria-label='Checks before you act' className='space-y-2'>
+        {children}
+        {warnings.map((warning) => (
+          <div
+            key={warning.id}
+            className='border-l-2 border-warning bg-warning/10 px-2.5 py-1.5 text-sm'
+          >
+            <p>
+              <strong>
+                {warning.isCritical && <span className='sr-only'>Important: </span>}
+                {warning.title}.{' '}
+              </strong>
+              {warning.description}
+            </p>
+          </div>
+        ))}
+      </section>
+    );
+  }
 
   return (
-    <section
-      className='space-y-4 rounded-sm border border-warning/40 bg-card p-4 sm:p-6'
-      aria-label='Check before you decide'
-    >
-      <h3 className='text-lg font-semibold'>Check before you decide</h3>
-      <ul className='divide-y divide-border'>
-        {warnings.map((warning) => (
-          <li key={warning.id} className='py-3 first:pt-0 last:pb-0'>
-            <h4
-              className={cn(
-                'text-sm font-semibold',
-                warning.isCritical ? 'text-destructive' : 'text-foreground',
-              )}
-            >
-              {warning.isCritical && <span className='sr-only'>Critical warning: </span>}
-              {warning.title}
-            </h4>
-            <div className='mt-1 text-sm leading-relaxed text-muted-foreground'>
-              {warning.description}
-            </div>
-          </li>
-        ))}
-      </ul>
-      <details className='border-t border-border pt-3 text-sm'>
-        <summary className='cursor-pointer font-medium text-primary'>Assumptions</summary>
+    <details className='rounded-sm border border-border bg-card px-3 sm:px-4'>
+      <summary className='min-h-11 cursor-pointer py-2.5 text-sm font-semibold text-primary'>
+        Assumptions and guidance
+      </summary>
+      <div className='space-y-3 pb-3'>
+        {children}
+        <ul className='divide-y divide-border'>
+          {warnings.map((warning) => (
+            <li key={warning.id} className='py-2 text-sm'>
+              <h4 className='font-semibold'>{warning.title}</h4>
+              <p className='mt-1 text-muted-foreground'>{warning.description}</p>
+            </li>
+          ))}
+        </ul>
         <div className='mt-3 max-w-lg rounded-sm border border-border bg-card p-4'>
           <p className='mb-3 text-xs leading-relaxed text-muted-foreground'>
             These assumptions apply to the submitted results.
@@ -152,8 +194,8 @@ export function DirectorWarnings({ monthlyDraw }: { monthlyDraw?: SafeDrawResult
             isLast
           />
         </div>
-      </details>
-    </section>
+      </div>
+    </details>
   );
 }
 
@@ -162,6 +204,7 @@ interface WarningContext {
   salary: number;
   dividends: number;
   totalIncome: number;
+  modelsDividends: boolean;
   alreadyTaken: number;
   grossExtraction: number;
   personalTax: number;
@@ -176,6 +219,7 @@ interface Warning {
   description: ReactNode;
   show: boolean;
   isCritical?: boolean;
+  inline?: boolean;
 }
 
 function buildWarnings(ctx: WarningContext): Warning[] {
@@ -184,6 +228,7 @@ function buildWarnings(ctx: WarningContext): Warning[] {
     salary,
     dividends,
     totalIncome,
+    modelsDividends,
     alreadyTaken,
     grossExtraction,
     personalTax,
@@ -196,6 +241,13 @@ function buildWarnings(ctx: WarningContext): Warning[] {
   const isOverdrawn = hasResults && alreadyTaken > grossExtraction;
   const hasDrawings = formData.ytdDrawings > 0;
   const hasDividends = dividends > 0;
+  // The personal tax calculation includes the submitted taxable company-car benefit.
+  const modelledTaperBasis = roundToPence(totalIncome + formData.companyCarBIK);
+  const aboveTaperThreshold = modelledTaperBasis > PA_TAPER_THRESHOLD;
+  const paidSalary = roundToPence(formData.ytdSalary);
+  const paidDividends = roundToPence(formData.ytdDividends);
+  const salaryConflict = hasResults && paidSalary > roundToPence(salary);
+  const dividendConflict = hasResults && paidDividends > roundToPence(dividends);
 
   return [
     {
@@ -219,13 +271,26 @@ function buildWarnings(ctx: WarningContext): Warning[] {
       isCritical: true,
     },
 
-    // HIGH priority warnings
+    {
+      id: 'salary-paid',
+      title: 'Check salary already paid',
+      description: `Salary already paid (${formatCurrency(paidSalary)}) exceeds this scenario’s full-year salary (${formatCurrency(salary)}). Check the submitted salary against payroll records.`,
+      show: salaryConflict,
+    },
+    {
+      id: 'dividends-paid',
+      title: 'Check dividends already paid',
+      description: `Dividends already paid (${formatCurrency(paidDividends)}) exceed this scenario’s full-year gross dividends (${formatCurrency(dividends)}). Check the submitted dividends against company records.`,
+      show: dividendConflict,
+    },
+
     {
       id: 'overdrawn',
-      title: 'Already Taken Too Much',
-      description: 'Your drawings may exceed the comparison baseline shown here.',
+      title: 'Check amounts already taken',
+      description:
+        'Check your records. The amounts already taken exceed this scenario’s full-year salary and dividends.',
       // Show overdrawn only if NOT showing S455 (avoid duplication)
-      show: isOverdrawn && !hasDrawings,
+      show: isOverdrawn && !hasDrawings && !salaryConflict && !dividendConflict,
     },
 
     {
@@ -255,11 +320,11 @@ function buildWarnings(ctx: WarningContext): Warning[] {
     },
     {
       id: 'distributable',
-      title: 'Verify Distributable Profits',
+      title: 'Before paying dividends',
       description: (
         <>
-          Before paying dividends, use the relevant accounts to check accumulated realised profits
-          available for distribution after realised losses.{' '}
+          Use the relevant accounts to check accumulated realised profits available after realised
+          losses.{' '}
           <a
             href='https://www.legislation.gov.uk/ukpga/2006/46/part/23'
             className='underline underline-offset-2'
@@ -268,12 +333,22 @@ function buildWarnings(ctx: WarningContext): Warning[] {
           </a>
         </>
       ),
-      show: hasDividends,
+      show: modelsDividends,
     },
     {
       id: 'pension-taper',
       title: 'Pension Annual Allowance Taper',
-      description: `With adjusted income near or above £${(PENSION_TAPER_THRESHOLD / 1000).toFixed(0)}k, your Annual Allowance may be reduced from £${(PENSION_ANNUAL_ALLOWANCE / 1000).toFixed(0)}k down to £10k minimum. This is called the 'tapered annual allowance'.`,
+      description: (
+        <>
+          A reduced allowance depends on your threshold income, adjusted income and pension savings.{' '}
+          <a
+            href='https://www.gov.uk/guidance/pension-schemes-work-out-your-tapered-annual-allowance'
+            className='underline underline-offset-2'
+          >
+            Check HMRC’s tapered allowance guidance
+          </a>
+        </>
+      ),
       show: totalIncome >= PENSION_TAPER_THRESHOLD,
     },
     {
@@ -365,9 +440,11 @@ function buildWarnings(ctx: WarningContext): Warning[] {
       title: 'Personal Allowance Taper',
       description: (
         <>
-          If your adjusted net income exceeds {formatCurrency(PA_TAPER_THRESHOLD, 0)}, your Personal
-          Allowance falls by £1 for every £2 above that amount. The tax impact depends on your
-          region and mix of income.{' '}
+          {aboveTaperThreshold
+            ? 'This scenario’s income basis is over '
+            : 'Your Personal Allowance can fall if your adjusted net income goes over '}
+          {formatCurrency(PA_TAPER_THRESHOLD, 0)}. Check your actual adjusted net income, including
+          other taxable income and any applicable reliefs.{' '}
           <a
             href='https://www.gov.uk/guidance/adjusted-net-income'
             className='underline underline-offset-2'
@@ -377,6 +454,7 @@ function buildWarnings(ctx: WarningContext): Warning[] {
         </>
       ),
       show: hasResults,
+      inline: aboveTaperThreshold,
     },
     {
       id: 'child-benefit',

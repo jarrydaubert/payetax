@@ -41,10 +41,15 @@ export function SurvivalModePanel({ className }: { className?: string }) {
           <AlertTriangle className='size-5 text-warning' aria-hidden='true' />
         </div>
         <div>
-          <h2 className='font-display text-xl font-semibold text-foreground'>Survival Mode</h2>
+          <h3 className='font-display text-xl font-semibold text-foreground'>
+            {comparison.grossProfit < 0
+              ? `${formatCurrency(-comparison.grossProfit)} projected loss before director payroll`
+              : 'No projected profit before director payroll'}
+          </h3>
           <p className='mt-1 text-sm text-muted-foreground'>
             This projection shows no current-period profit available for dividends. Before paying
-            dividends, check accumulated realised profits and losses in the relevant accounts.{' '}
+            dividends, check accumulated realised profits and losses, including prior periods, in
+            the relevant accounts.{' '}
             <a
               href='https://www.legislation.gov.uk/ukpga/2006/46/part/23'
               className='underline underline-offset-2'
@@ -73,13 +78,13 @@ export function SurvivalModePanel({ className }: { className?: string }) {
           <div className='rounded-sm border border-border/70 bg-background p-3'>
             <div className='text-xs text-muted-foreground'>Company loss (estimate)</div>
             <div className='font-mono font-semibold text-warning'>
-              {formatCurrency(Math.round(companyLossIfPaySalary), 0)}
+              {formatCurrency(companyLossIfPaySalary)}
             </div>
           </div>
           <div className='rounded-sm border border-border/70 bg-background p-3'>
             <div className='text-xs text-muted-foreground'>Illustrative gross salary</div>
             <div className='font-mono font-semibold text-success'>
-              {formatCurrency(Math.round(niCreditsSalary), 0)}
+              {formatCurrency(niCreditsSalary)}
             </div>
           </div>
         </div>

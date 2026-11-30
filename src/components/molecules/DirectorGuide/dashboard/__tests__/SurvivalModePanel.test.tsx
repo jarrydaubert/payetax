@@ -33,9 +33,9 @@ describe('DirectorGuide SurvivalModePanel', () => {
     const { container } = render(<SurvivalModePanel />);
 
     expect(screen.getByTestId('director-survival-mode')).toBeInTheDocument();
-    expect(screen.getByText('Survival Mode')).toBeInTheDocument();
+    expect(screen.getByText('No projected profit before director payroll')).toBeInTheDocument();
     expect(
-      screen.getByText(/check accumulated realised profits and losses in the relevant accounts/i),
+      screen.getByText(/check accumulated realised profits and losses.*relevant accounts/i),
     ).toBeVisible();
     expect(screen.queryByText(/aren't possible|yes \(qualifying year\)/i)).not.toBeInTheDocument();
     expect(screen.getByText(/other work, voluntary contributions and NI credits/i)).toBeVisible();

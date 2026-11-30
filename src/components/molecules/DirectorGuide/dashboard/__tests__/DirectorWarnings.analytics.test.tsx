@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { trackEvent } from '@/lib/analytics';
 import { useDirectorGuideStore } from '@/store/directorGuideStore';
 import { DirectorWarnings } from '../DirectorWarnings';
@@ -39,7 +39,8 @@ describe('DirectorWarnings warning analytics', () => {
     store.calculate();
     jest.clearAllMocks();
 
-    render(<DirectorWarnings />);
+    render(<DirectorWarnings placement='guidance' />);
+    fireEvent.click(screen.getByText('Assumptions and guidance'));
 
     expect(screen.getByRole('link', { name: /VAT registration rules/i })).toBeVisible();
     expect(trackEvent).not.toHaveBeenCalled();

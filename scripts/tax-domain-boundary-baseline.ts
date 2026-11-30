@@ -29,11 +29,6 @@ const BASELINE_ENTRIES = [
   ],
   ['src/components/atoms/TaxYearSelect.tsx', '@/constants/taxRates', ['TAX_YEARS', 'type:TaxYear']],
   [
-    'src/components/molecules/DirectorGuide/calculator/StrategyComparisonTable.tsx',
-    '@/lib/tax/strategyComparison',
-    ['type:YourSetupResult'],
-  ],
-  [
     'src/components/molecules/DirectorGuide/dashboard/DirectorWarnings.tsx',
     '@/constants/taxRates',
     ['CURRENT_TAX_YEAR', 'CURRENT_TAX_YEAR_DISPLAY', 'TAX_RATES'],

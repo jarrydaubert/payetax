@@ -1,4 +1,5 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import type { ReactNode, Ref } from 'react';
 import { trackGuideReset } from '@/lib/directorGuideAnalytics';
 import { useDirectorGuideStore } from '@/store/directorGuideStore';
 import { DirectorDashboard } from '../DirectorDashboard';
@@ -17,20 +18,37 @@ jest.mock('@/components/molecules/DirectorGuide/calculator', () => ({
   KeyDates: () => <div>Key Dates</div>,
   PensionGapWarning: () => <div>Pension Gap Warning</div>,
   SalarySlider: () => <div>Salary Slider</div>,
-  StrategyComparisonTable: () => <div>Strategy Comparison</div>,
+  StrategyComparisonTable: ({ onEditCurrentPay }: { onEditCurrentPay: () => void }) => (
+    <div>
+      <p>Strategy Comparison</p>
+      <button type='button' onClick={onEditCurrentPay}>
+        Compare my current pay
+      </button>
+    </div>
+  ),
   TaxPots: () => <div>Tax Pots</div>,
 }));
 
 jest.mock('@/components/molecules/DirectorGuide/dashboard', () => ({
   DetailCards: () => <div>Detail Cards</div>,
-  DirectorWarnings: () => <div>Education Panel</div>,
-  InputsPanel: ({ onReset }: { onReset: () => void }) => (
-    <button type='button' onClick={onReset}>
-      Inputs Panel
-    </button>
+  DirectorWarnings: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
+  InputsPanel: ({
+    onReset,
+    currentPayRef,
+  }: {
+    onReset: () => void;
+    currentPayRef: Ref<HTMLDetailsElement>;
+  }) => (
+    <>
+      <button type='button' onClick={onReset}>
+        Inputs Panel
+      </button>
+      <details ref={currentPayRef}>
+        <summary>Compare my current pay</summary>
+      </details>
+    </>
   ),
   RecommendationHero: () => <div>Recommendation Hero</div>,
-  SummaryCards: () => <div>Summary Cards</div>,
   SurvivalModePanel: () => <div data-testid='director-survival-mode'>Survival Mode</div>,
 }));
 
@@ -135,9 +153,44 @@ describe('DirectorDashboard (normal mode)', () => {
 
     render(<DirectorDashboard />);
 
-    expect(screen.getByText('Summary Cards')).toBeInTheDocument();
+    expect(screen.getByText('Recommendation Hero')).toBeInTheDocument();
     expect(screen.getByText('Strategy Comparison')).toBeInTheDocument();
     expect(screen.getByText(/Save this breakdown for your records/i)).toBeInTheDocument();
+  });
+
+  it('opens and focuses the current-pay form from the submitted comparison', () => {
+    setCurrentResult(80000);
+    render(<DirectorDashboard />);
+
+    const comparison = screen.getByRole('region', { name: 'Strategy comparison' });
+    const summary = screen.getByText('Compare my current pay', { selector: 'summary' });
+    const scroll = jest.fn();
+    Object.defineProperty(summary, 'scrollIntoView', { value: scroll });
+    expect(summary.closest('details')).not.toHaveAttribute('open');
+
+    fireEvent.click(within(comparison).getByRole('button', { name: 'Compare my current pay' }));
+
+    expect(summary.closest('details')).toHaveAttribute('open');
+    expect(summary).toHaveFocus();
+    expect(scroll).toHaveBeenCalledWith({ block: 'center' });
+    expect(screen.getByRole('heading', { name: 'Your results' })).toBeVisible();
+  });
+
+  it('returns focus to the form and withholds the annual answer when planning monthly cash', () => {
+    setCurrentResult(80000);
+    render(<DirectorDashboard />);
+
+    const heading = screen.getByRole('heading', { name: 'Your numbers' });
+    const scroll = jest.fn();
+    Object.defineProperty(heading, 'scrollIntoView', { value: scroll });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Plan company cash' }));
+
+    expect(heading).toHaveFocus();
+    expect(scroll).toHaveBeenCalledWith({ block: 'start' });
+    expect(useDirectorGuideStore.getState().formData.mode).toBe('monthly');
+    expect(screen.queryByRole('heading', { name: 'Your results' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Email My Results' })).not.toBeInTheDocument();
   });
 
   it('explains the separate PAYE basis and flags when earnings may need to be combined', () => {
@@ -171,7 +224,7 @@ describe('DirectorDashboard (normal mode)', () => {
         'Unused allowance from the previous three tax years may help',
       );
       expect(notes).toHaveTextContent(
-        'high income or some pension withdrawals can reduce your allowance',
+        /high income or some pension withdrawals can reduce your allowance/i,
       );
       expect(notes).not.toHaveTextContent('restrict the relief');
       expect(notes).not.toHaveTextContent('other PAYE employment');
@@ -221,12 +274,12 @@ describe('DirectorDashboard (normal mode)', () => {
     const drawAmount = () =>
       screen.getByRole('heading', { name: 'Estimated draw this month' }).nextElementSibling;
     // The £5,700 buffer leaves £2,300 after the baseline's £3,000 reserve.
-    expect(drawAmount()).toHaveTextContent(/^£2,300$/);
-    expect(screen.getByText('£5,700')).toBeInTheDocument();
+    expect(drawAmount()).toHaveTextContent(/^£2,300\.00$/);
+    expect(screen.getByText('£5,700.00')).toBeInTheDocument();
 
     act(() => useDirectorGuideStore.getState().setSelectedStrategy('allDividends'));
     expect(drawPanel()).not.toBeInTheDocument();
-    expect(screen.queryByText('£600/mo below your spending target')).not.toBeInTheDocument();
+    expect(screen.queryByText(/£600\.00\/mo below your spending target/)).not.toBeInTheDocument();
 
     act(() => {
       const state = useDirectorGuideStore.getState();
@@ -248,8 +301,8 @@ describe('DirectorDashboard (normal mode)', () => {
         },
       }),
     );
-    expect(drawAmount()).toHaveTextContent(/^£300$/);
-    expect(screen.getByText('£600/mo below your spending target')).toBeInTheDocument();
+    expect(drawAmount()).toHaveTextContent(/^£300\.00$/);
+    expect(screen.getByText(/£600\.00\/mo below your spending target/)).toBeInTheDocument();
 
     act(() => useDirectorGuideStore.getState().setCashInBank(12000));
     expect(
@@ -268,11 +321,11 @@ describe('DirectorDashboard (normal mode)', () => {
 
   describe('stale results (DI-02)', () => {
     const expectResultAndEmailAvailable = () => {
-      expect(screen.getByText('Summary Cards')).toBeInTheDocument();
+      expect(screen.getByText('Recommendation Hero')).toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Email My Results' })).toBeInTheDocument();
     };
     const expectResultAndEmailRemoved = () => {
-      expect(screen.queryByText('Summary Cards')).not.toBeInTheDocument();
+      expect(screen.queryByText('Recommendation Hero')).not.toBeInTheDocument();
       expect(screen.queryByRole('button', { name: 'Email My Results' })).not.toBeInTheDocument();
 
       expect(useDirectorGuideStore.getState().strategyComparison).not.toBeNull();

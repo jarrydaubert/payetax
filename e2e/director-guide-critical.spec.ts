@@ -19,6 +19,7 @@ import { calculateStrategyComparison } from '../src/lib/tax/strategyComparison';
 import { formatCurrency } from '../src/lib/utils';
 import type { DirectorEmailInput } from '../src/lib/validation/emailValidation';
 import {
+  consultancy,
   contractor,
   firstAccounts,
   lossMakingStudio,
@@ -99,8 +100,10 @@ async function selectDropdownOption(
 }
 
 async function openOptions(page: Page, ...groups: string[]): Promise<void> {
-  for (const title of ['Adjust figures and options', ...groups]) {
-    const summary = page.locator('summary').filter({ hasText: title });
+  const needsAdvanced =
+    groups.length === 0 || groups.some((group) => group !== 'Compare my current pay');
+  for (const title of [...(needsAdvanced ? ['Adjust figures and options'] : []), ...groups]) {
+    const summary = page.locator('summary').filter({ hasText: new RegExp(`^${title}`) });
     if ((await summary.locator('..').getAttribute('open')) === null) await summary.click();
   }
 }
@@ -177,14 +180,14 @@ test('JGF-150: a complete draft does not publish until Calculate @critical', asy
   await expect(page.locator('[data-director-section="director-recommendation"]')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Email My Results' })).toBeEnabled();
   const resultHeading = page.getByRole('heading', { name: 'Your results' });
-  const warnings = page.getByRole('region', { name: 'Check before you decide' });
+  const warnings = page.getByRole('region', { name: 'Checks before you act' });
   await expect(resultHeading).toBeFocused();
   await expect(resultHeading).toBeInViewport();
   await expect(page.getByRole('main')).toHaveCount(1);
   await expect(page.getByRole('dialog', { name: /Your Numbers|Learn/ })).toHaveCount(0);
-  await expect(warnings.getByText('Verify Distributable Profits', { exact: true })).toHaveCount(1);
+  await expect(warnings.getByText(/Before paying dividends/)).toHaveCount(1);
   await page.getByRole('link', { name: 'Back to your numbers' }).press('Enter');
-  await expect(page.getByRole('region', { name: 'Director calculator' })).toBeFocused();
+  await expect(page.getByRole('heading', { name: 'Your numbers' })).toBeFocused();
   await page.getByRole('button', { name: 'Plan company cash' }).press('Enter');
   await expect(page.getByRole('heading', { name: 'Your numbers' })).toBeFocused();
   await expect(resultHeading).toHaveCount(0);
@@ -210,6 +213,7 @@ test.describe('Director result currentness @critical', () => {
     await expect(page.getByRole('button', { name: 'Email My Results' })).toBeEnabled();
     await standardCompanyDatesConfirmation(page).check();
     await expect(page.getByRole('button', { name: 'Download .ics' })).toBeVisible();
+    await openResultDetails(page, 'Company workings');
     await expect(profit(page, '£80,000')).toBeVisible();
   }
 
@@ -227,6 +231,7 @@ test.describe('Director result currentness @critical', () => {
   }
 
   async function expectScenarioB(page: Page) {
+    await openResultDetails(page, 'Company workings');
     await expect(profit(page, '£100,000')).toBeVisible();
     await expect(profit(page, '£80,000')).toHaveCount(0);
     await expect(page.getByRole('heading', { name: 'Your results' })).toBeVisible();
@@ -260,9 +265,9 @@ test.describe('Director result currentness @critical', () => {
     page,
   }, testInfo) => {
     await showScenarioA(page);
-    await openOptions(page, 'Scenario options and existing pay');
+    await openOptions(page, 'Scenario options');
     const hero = page.locator('[data-director-section="director-recommendation"]');
-    await expect(hero).toContainText('£12,570 salary + £52,476 dividends');
+    await expect(hero).toContainText('£12,570.00 salary + £52,476.46 dividends');
 
     const strategy = page.getByRole('combobox', { name: 'Strategy', exact: true });
     await selectDropdownOption(page, strategy, 'All Salary');
@@ -278,21 +283,18 @@ test.describe('Director result currentness @critical', () => {
     await calculateAndView(page);
 
     async function expectAllSalary() {
-      await expect(hero).toContainText('£70,217 salary + £0 dividends');
-      await expect(page.getByRole('region', { name: 'Summary cards' })).toContainText('£70,217');
+      await expect(hero).toContainText('£70,217.39 salary + £0.00 dividends');
       await expect(detailRowValue(page, 'Personal Take-Home', 'Gross salary')).toHaveText(
         '£70,217.39',
       );
       await expect(detailRowValue(page, 'Dividend Breakdown', 'Gross dividends')).toHaveText(
         '£0.00',
       );
-      const card = page
-        .getByRole('region', { name: 'Strategy comparison' })
-        .getByRole('article')
-        .filter({
-          has: page.getByRole('heading', { name: 'All Salary', exact: true }),
-        });
-      await expect(card).toContainText('Displayed Result');
+      const card = optionRow(
+        page.getByRole('region', { name: 'Strategy comparison' }),
+        'All Salary',
+      );
+      await expect(card).toContainText('Shown');
       await expect(page.getByRole('button', { name: 'Email My Results' })).toBeDisabled();
       await standardCompanyDatesConfirmation(page).check();
       await expect(page.getByRole('button', { name: 'Download .ics' })).toBeVisible();
@@ -305,7 +307,7 @@ test.describe('Director result currentness @critical', () => {
     });
     await page.reload();
     await expect(page.getByText(/In use: .*scenario options/)).toBeVisible();
-    await openOptions(page, 'Scenario options and existing pay');
+    await openOptions(page, 'Scenario options');
 
     await expect(strategy).toHaveText('All Salary');
     await expectNumericValue(visibleInputByTestId(page, 'director-revenue-input'), 100000);
@@ -316,7 +318,7 @@ test.describe('Director result currentness @critical', () => {
 
   test('JGF-150: Custom salary, profit reset and objective stay drafts', async ({ page }) => {
     await showScenarioA(page);
-    await openOptions(page, 'Scenario options and existing pay');
+    await openOptions(page, 'Scenario options');
 
     const salary = page.getByRole('slider', { name: 'Custom salary' });
     const profitAdjustment = page.getByRole('slider', { name: 'Company profit adjustment' });
@@ -348,7 +350,11 @@ test.describe('Director result currentness @critical', () => {
     await expect(salary).toHaveAttribute('aria-valuenow', requestedSalary ?? '');
     await expectResultsWithheld(page);
     await calculateAndView(page);
-    await expect(page.getByRole('heading', { name: 'Custom salary', exact: true })).toBeVisible();
+    await expect(
+      page
+        .locator('[data-director-section="director-recommendation"]')
+        .getByText('Custom salary', { exact: true }),
+    ).toBeVisible();
     const hero = page.locator('[data-director-section="director-recommendation"]');
     const amounts = await hero.textContent();
 
@@ -366,7 +372,7 @@ test.describe('Director result currentness @critical', () => {
     await calculateAndView(page);
     await expect(hero).toHaveText(amounts ?? '');
     await expect(page.getByRole('region', { name: 'Strategy comparison' })).toContainText(
-      'Lowest NI',
+      'Comparison objective: lowest total NI',
     );
     await expect(page.getByRole('button', { name: 'Email My Results' })).toBeDisabled();
 
@@ -378,8 +384,8 @@ test.describe('Director result currentness @critical', () => {
     await expect(salary).toHaveAttribute('aria-valuenow', '0');
     await expectResultsWithheld(page);
     await calculateAndView(page);
-    await expect(hero.getByRole('region', { name: 'Recommended pay strategy' })).toContainText(
-      '£12,570 salary + £52,476 dividends',
+    await expect(hero.getByRole('region', { name: 'Estimated annual pay' })).toContainText(
+      '£12,570.00 salary + £52,476.46 dividends',
     );
   });
 
@@ -387,7 +393,7 @@ test.describe('Director result currentness @critical', () => {
     page,
   }) => {
     await showScenarioA(page);
-    await openOptions(page, 'Scenario options and existing pay');
+    await openOptions(page, 'Scenario options');
 
     const button = (name: string) =>
       page.getByRole('button', { name, exact: true }).filter({ visible: true });
@@ -414,11 +420,10 @@ test.describe('Director result currentness @critical', () => {
       '£13,500.00',
     );
     await expect(detailRowValue(page, 'Corporation Tax', 'Revenue')).toHaveCount(0);
-    await expect(page.getByText('£5,700', { exact: true })).toBeVisible();
-    await expect(page.getByText('£900/mo below your spending target')).toBeVisible();
+    await expect(page.getByText('£5,700.00', { exact: true })).toBeVisible();
+    await expect(page.getByText(/£900\.00\/mo below your spending target/)).toBeVisible();
     await expect(page.getByRole('button', { name: 'Email My Results' })).toBeDisabled();
-    const warnings = page.getByRole('region', { name: 'Check before you decide' });
-    await warnings.locator('summary').filter({ hasText: 'Assumptions' }).click();
+    const warnings = await openResultDetails(page, 'Assumptions and guidance');
     await expect(warnings.getByText('Monthly projection (6 months remaining)')).toBeVisible();
     await expect(warnings.getByText('Profit simulation', { exact: true })).toBeVisible();
     await expect(warnings.getByText('-25%', { exact: true })).toBeVisible();
@@ -428,22 +433,23 @@ test.describe('Director result currentness @critical', () => {
     await expectNumericValue(visibleInputByTestId(page, 'director-revenue-input'), 100000);
     await expectResultsWithheld(page);
     await calculateAndView(page);
+    await openResultDetails(page, 'Company workings');
     await expect(profit(page, '£80,000')).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Estimated draw this month' })).toHaveCount(0);
   });
 
-  test('JGF-150: Compare My Setup requires Apply or discard, and Reset withholds results', async ({
+  test('JGF-150: Compare my current pay requires Apply or discard, and Reset withholds results', async ({
     page,
   }) => {
     await showScenarioA(page);
-    await openOptions(page, 'Scenario options and existing pay');
+    await openOptions(page, 'Compare my current pay');
 
     const setup = page
-      .getByRole('textbox', { name: 'Your Current Salary' })
+      .getByRole('textbox', { name: 'Expected full-year salary from this company' })
       .filter({ visible: true });
     await fillCurrencyInput(setup, 15000);
     await expectResultsWithheld(page);
-    await page.locator('summary').filter({ hasText: 'Adjust figures and options' }).click();
+    await page.locator('summary').filter({ hasText: 'Compare my current pay' }).click();
     await currentCalculateButton(page).click();
     await expect(
       page
@@ -451,11 +457,11 @@ test.describe('Director result currentness @critical', () => {
         .filter({ hasText: 'Apply or discard your changes' }),
     ).toBeVisible();
 
-    await page.getByRole('button', { name: 'Review existing pay' }).press('Enter');
+    await page.getByRole('button', { name: 'Review current pay' }).press('Enter');
     await expect(setup).toBeFocused();
 
     const apply = page
-      .getByRole('button', { name: 'Apply', exact: true })
+      .getByRole('button', { name: 'Apply to comparison', exact: true })
       .filter({ visible: true });
     await apply.click();
     await expectResultsWithheld(page);
@@ -463,13 +469,13 @@ test.describe('Director result currentness @critical', () => {
     const strategyResults = page.getByRole('region', { name: 'Strategy comparison' });
     await expect(strategyResults).toContainText('£15,000');
 
-    await openOptions(page, 'Scenario options and existing pay');
+    await openOptions(page, 'Compare my current pay');
     await replaceText(setup, '-500');
     await setup.blur();
     await expect(setup).toHaveAttribute('aria-invalid', 'true');
     await currentCalculateButton(page).click();
     await expectResultsWithheld(page);
-    await page.getByRole('button', { name: 'Reset Draft', exact: true }).click();
+    await page.getByRole('button', { name: 'Discard changes', exact: true }).click();
     await expectNumericValue(setup, 15000);
     await expect(setup).not.toHaveAttribute('aria-invalid', 'true');
     await expectResultsWithheld(page);
@@ -495,6 +501,7 @@ test.describe('Director result currentness @critical', () => {
     ).toBeVisible();
     const breakdowns = page.getByRole('button', { name: 'Breakdowns' });
     if (await breakdowns.isVisible()) await breakdowns.click();
+    await openResultDetails(page, 'Company workings');
     await expect(profit(page, '£80,000')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Email My Results' })).toBeEnabled();
     await expect(page.getByRole('button', { name: 'Download .ics' })).toBeVisible();
@@ -515,6 +522,7 @@ test.describe('Director result currentness @critical', () => {
     await page.clock.resume();
     await expectResultsWithheld(page);
     await calculateAndView(page);
+    await openResultDetails(page, 'Company workings');
     await expect(profit(page, '£100,000')).toBeVisible();
     await testInfo.attach('updated-results', {
       body: await page.screenshot(),
@@ -582,6 +590,7 @@ test.describe('Director result currentness @critical', () => {
 
     await fillCurrencyInput(visibleInputByTestId(page, 'director-revenue-input'), 120000);
     await calculateAndView(page);
+    await openResultDetails(page, 'Company workings');
     await expect(profit(page, '£100,000')).toBeVisible();
     await page.getByRole('button', { name: 'Email My Results' }).click();
     await expect(dialog).toBeVisible();
@@ -647,7 +656,7 @@ test.describe('Director result currentness @critical', () => {
       .filter({ hasText: 'Unable to calculate director pay' });
     await expect(alert).toContainText('Unable to calculate director pay');
     await expect(alert).toBeFocused();
-    await expect(page.getByRole('region', { name: 'Check before you decide' })).toHaveCount(0);
+    await expect(page.getByRole('region', { name: 'Checks before you act' })).toHaveCount(0);
     await expect(page.getByText('Controlled Director failure')).toHaveCount(0);
     await testInfo.attach('inline-calculation-failure', {
       body: await page.screenshot(),
@@ -701,7 +710,7 @@ test.describe('Director Intelligence critical @critical', () => {
     );
 
     await openDirectorGuide(page);
-    await openOptions(page, 'Income and payroll', 'Scenario options and existing pay');
+    await openOptions(page, 'Income and payroll', 'Scenario options', 'Compare my current pay');
     await selectEngland(page);
     await fillCurrencyInput(visibleInputByTestId(page, 'director-revenue-input'), 40000);
     await fillCurrencyInput(visibleInputByTestId(page, 'director-expenses-input'), 0);
@@ -715,21 +724,22 @@ test.describe('Director Intelligence critical @critical', () => {
 
     await fillCurrencyInput(
       page
-        .getByRole('textbox', { name: 'Your Current Dividends', exact: true })
+        .getByRole('textbox', {
+          name: 'Expected full-year dividends from this company',
+          exact: true,
+        })
         .filter({ visible: true }),
       32400,
     );
     await page
-      .getByRole('button', { name: 'Apply', exact: true })
+      .getByRole('button', { name: 'Apply to comparison', exact: true })
       .filter({ visible: true })
       .click();
     await calculateAndView(page);
 
     const strategies = page.getByRole('region', { name: 'Strategy comparison' });
-    const allDividends = strategies.getByRole('article').filter({
-      has: page.getByRole('heading', { name: 'All Dividends', exact: true }),
-    });
-    const yourSetup = strategies.getByRole('heading', { name: 'Your Setup' }).locator('../../..');
+    const allDividends = optionRow(strategies, 'All Dividends');
+    const yourSetup = optionRow(strategies, 'Your current pay');
     // £32,400 less £11,665.61 dividend tax and £5,028 tax from the lost allowance.
     await expect(allDividends).toContainText('£15,706');
     await expect(yourSetup).toContainText('£15,706');
@@ -758,7 +768,7 @@ test.describe('Director Intelligence critical @critical', () => {
     );
 
     await openDirectorGuide(page);
-    await openOptions(page, 'Income and payroll', 'Scenario options and existing pay');
+    await openOptions(page, 'Income and payroll', 'Scenario options', 'Compare my current pay');
     await page.waitForLoadState('load');
     await selectEngland(page);
     await fillCurrencyInput(visibleInputByTestId(page, 'director-revenue-input'), 40000);
@@ -789,28 +799,32 @@ test.describe('Director Intelligence critical @critical', () => {
     await page.keyboard.press('Escape');
     await fillCurrencyInput(
       page
-        .getByRole('textbox', { name: 'Your Current Dividends', exact: true })
+        .getByRole('textbox', {
+          name: 'Expected full-year dividends from this company',
+          exact: true,
+        })
         .filter({ visible: true }),
       32400,
     );
     await page
-      .getByRole('button', { name: 'Apply', exact: true })
+      .getByRole('button', { name: 'Apply to comparison', exact: true })
       .filter({ visible: true })
       .click();
     await calculateAndView(page);
 
     const strategies = page.getByRole('region', { name: 'Strategy comparison' });
-    const allDividends = strategies.getByRole('article').filter({
-      has: page.getByRole('heading', { name: 'All Dividends', exact: true }),
-    });
-    const yourSetup = strategies.getByRole('heading', { name: 'Your Setup' }).locator('../../..');
+    const allDividends = optionRow(strategies, 'All Dividends');
+    const yourSetup = optionRow(strategies, 'Your current pay');
     // £32,400 dividends less £8,961.75 dividend tax and 9% of the dividends (£2,916).
     // The £40,000 of other employment income already covers the Plan 2 threshold.
     for (const card of [allDividends, yourSetup]) {
-      await expect(
-        card.getByText('Take-Home', { exact: true }).locator('xpath=following-sibling::span'),
-      ).toHaveText('£20,522');
+      await expect
+        .poll(async () =>
+          Math.round(parseCurrency((await optionAmount(card, 'Take-home').textContent()) ?? '')),
+        )
+        .toBe(20522);
     }
+    await openResultDetails(page, 'Assumptions and guidance');
     await expect(
       page.getByText(/all unearned income counts/).filter({ visible: true }),
     ).toBeVisible();
@@ -835,7 +849,8 @@ test.describe('Director Intelligence critical @critical', () => {
       page,
       'Income and payroll',
       'Company adjustments',
-      'Scenario options and existing pay',
+      'Scenario options',
+      'Compare my current pay',
     );
     await page.waitForLoadState('load');
     await selectEngland(page);
@@ -856,12 +871,12 @@ test.describe('Director Intelligence critical @critical', () => {
     );
     await fillCurrencyInput(
       page
-        .getByRole('textbox', { name: 'Your Current Salary', exact: true })
+        .getByRole('textbox', { name: 'Expected full-year salary from this company', exact: true })
         .filter({ visible: true }),
       12570,
     );
     await page
-      .getByRole('button', { name: 'Apply', exact: true })
+      .getByRole('button', { name: 'Apply to comparison', exact: true })
       .filter({ visible: true })
       .click();
     await calculateAndView(page);
@@ -890,14 +905,13 @@ test.describe('Director Intelligence critical @critical', () => {
     // The £30,000 external pay leaves this salary in the 20% Income Tax band.
     // £12,570 − £2,514 Income Tax − £0 employee NI = £10,056 take-home.
     for (const name of ['All Salary', 'Baseline Mix']) {
-      const card = strategies.getByRole('article').filter({
-        has: page.getByRole('heading', { name, exact: true }),
-      });
+      const card = optionRow(strategies, name);
       await expect(card).toContainText('£10,056');
     }
-    const yourSetup = strategies.getByRole('heading', { name: 'Your Setup' }).locator('../../..');
+    const yourSetup = optionRow(strategies, 'Your current pay');
     await expect(yourSetup).toContainText('£10,056');
-    await expect(yourSetup).toContainText('Within £10 of max take-home reference');
+    await expect(optionAmount(yourSetup, 'Take-home difference')).toHaveText('£0.00');
+    await openResultDetails(page, 'Assumptions and guidance');
     await expect(notes).toContainText(
       'your other job has a separate National Insurance calculation',
     );
@@ -938,18 +952,10 @@ test.describe('Director Intelligence critical @critical', () => {
     const salary = detailRowValue(page, 'Personal Take-Home', 'Gross salary');
     const warning = page.getByText(/short of your minimum/);
     const strategies = page.getByRole('region', { name: 'Strategy comparison' });
-    const displayed = strategies.getByRole('article').filter({
-      has: page.getByText('Displayed Result', { exact: true }),
-    });
-    const mix = strategies.getByRole('article').filter({
-      has: page.getByRole('heading', { name: 'Baseline Mix', exact: true }),
-    });
-    const allDividends = strategies.getByRole('article').filter({
-      has: page.getByRole('heading', { name: 'All Dividends', exact: true }),
-    });
-    await expect(allDividends).toContainText(
-      'Comparison only. Zero salary does not meet your minimum.',
-    );
+    const displayed = strategies.getByText('Shown', { exact: true }).locator('xpath=ancestor::tr');
+    const mix = optionRow(strategies, 'Baseline Mix');
+    const allDividends = optionRow(strategies, 'All Dividends');
+    await expect(allDividends).toContainText('Comparison only. Below your minimum salary.');
     // The mix meets the floor with £131,750 taxable profit less £31,163.75 CT.
     await expect(mix).toContainText('£60,000');
     await expect(mix).toContainText('£100,586');
@@ -967,12 +973,15 @@ test.describe('Director Intelligence critical @critical', () => {
 
     await fillCurrencyInput(visibleInputByTestId(page, 'director-revenue-input'), 57000);
     await calculateAndView(page);
-    await expect(warning).toHaveText(
+    await expect(warning).toContainText(
       'The highest affordable salary is £50,217.39, which falls £9,782.61 short of your minimum.',
     );
     await expect(displayed).toContainText('Baseline Mix');
+    await expect(displayed).toContainText('Below your minimum salary.');
+    await expect(displayed).not.toContainText('Comparison only');
+    await expect(page.getByText(/Highest estimated take-home/i)).toHaveCount(0);
     await expect(salary).toHaveText('£50,217.39');
-    await expect(strategies.getByRole('button')).toHaveCount(0);
+    await expect(strategies.getByRole('button', { name: 'Compare my current pay' })).toHaveCount(1);
     await expect(strategies.getByRole('slider')).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Email My Results' })).toBeEnabled();
     await testInfo.attach('unaffordable-minimum', {
@@ -986,7 +995,7 @@ test.describe('Director Intelligence critical @critical', () => {
     page,
   }) => {
     await openDirectorGuide(page);
-    await openOptions(page, 'Company adjustments', 'Scenario options and existing pay');
+    await openOptions(page, 'Company adjustments', 'Scenario options', 'Compare my current pay');
     await selectEngland(page);
     await fillCurrencyInput(visibleInputByTestId(page, 'director-revenue-input'), 80000);
     await fillCurrencyInput(visibleInputByTestId(page, 'director-expenses-input'), 0);
@@ -997,37 +1006,37 @@ test.describe('Director Intelligence critical @critical', () => {
     );
     await calculateAndView(page);
 
-    const allDividends = page.getByRole('article').filter({
-      has: page.getByRole('heading', { name: 'All Dividends', exact: true }),
+    const allDividends = optionRow(
+      page.getByRole('region', { name: 'Strategy comparison' }),
+      'All Dividends',
+    );
+    await expect(optionAmount(allDividends, 'Dividends')).toHaveText('£61,447.50');
+    await openResultDetails(page, 'Tax and National Insurance by option');
+    const dividendTax = page.getByRole('listitem').filter({
+      has: page.getByText('All Dividends', { exact: true }),
     });
-    // £61,447.50 rounds to £61,448 on the strategy card.
-    await expect(
-      allDividends
-        .getByText('Dividends', { exact: true })
-        .locator('xpath=following-sibling::span[1]'),
-    ).toHaveText('£61,448');
-    await expect(
-      allDividends
-        .getByText('Total NI', { exact: true })
-        .locator('xpath=following-sibling::span[1]'),
-    ).toHaveText('£1,500');
+    await expect(dividendTax).toContainText('Total NI £1,500.00');
 
     await fillCurrencyInput(visibleInputByTestId(page, 'director-revenue-input'), 1000);
 
     await fillCurrencyInput(
-      page.getByRole('textbox', { name: 'Your Current Salary' }).filter({ visible: true }),
+      page
+        .getByRole('textbox', { name: 'Expected full-year salary from this company' })
+        .filter({ visible: true }),
       1000,
     );
     await fillCurrencyInput(
-      page.getByRole('textbox', { name: 'Your Current Dividends' }).filter({ visible: true }),
+      page
+        .getByRole('textbox', { name: 'Expected full-year dividends from this company' })
+        .filter({ visible: true }),
       100,
     );
     await page
-      .getByRole('button', { name: 'Apply', exact: true })
+      .getByRole('button', { name: 'Apply to comparison', exact: true })
       .filter({ visible: true })
       .click();
     await calculateAndView(page);
-    const shortfall = page.getByText(/Class 1A National Insurance bill/);
+    const shortfall = page.getByText(/Available company profit falls short of the bill/);
     await expect(shortfall).toContainText('£500.00. The full-year strategies have £0 available');
     await expect(
       detailRowValue(page, 'Company Allocation', 'Employer NI (incl. Class 1A)'),
@@ -1039,11 +1048,9 @@ test.describe('Director Intelligence critical @critical', () => {
       detailRowValue(page, 'Personal Take-Home', 'Estimated annual take-home'),
     ).toHaveText('£0.00');
     await expect(detailRowValue(page, 'Dividend Breakdown', 'Gross dividends')).toHaveText('£0.00');
-    await expect(page.getByText('Exceeds Profit', { exact: true })).toBeVisible();
+    await expect(page.getByText(/Check company funding/)).toBeVisible();
     await expect(
-      page.getByText(
-        /Your salary, dividends and company taxes exceed available profit by £1,600.00/,
-      ),
+      page.getByText(/Salary, dividends and company taxes exceed available profit by £1,600.00/i),
     ).toBeVisible();
   });
 
@@ -1064,34 +1071,42 @@ test.describe('Director Intelligence critical @critical', () => {
     await expenses.blur();
 
     await fillCurrencyInput(
-      page.getByRole('textbox', { name: 'YTD Salary' }).filter({ visible: true }),
+      page
+        .getByRole('textbox', { name: 'Salary already paid this tax year' })
+        .filter({ visible: true }),
       12570.01,
     );
     await fillCurrencyInput(
-      page.getByRole('textbox', { name: 'YTD Dividends' }).filter({ visible: true }),
+      page
+        .getByRole('textbox', { name: 'Dividends already paid this tax year' })
+        .filter({ visible: true }),
       6000,
     );
     await calculateAndView(page);
 
     const strategies = page.getByRole('region', { name: 'Strategy comparison' });
-    const conflict = strategies.getByRole('status');
+    const conflict = page.getByRole('region', { name: 'Checks before you act' });
     await expect(conflict).toContainText(
       'Salary already paid (£12,570.01) exceeds this scenario’s full-year salary (£12,570.00).',
     );
     await expect(conflict).toContainText(
-      'Dividends already paid (£6,000.00) exceed this scenario’s full-year dividends (£5,098.54).',
+      'Dividends already paid (£6,000.00) exceed this scenario’s full-year gross dividends (£5,098.54).',
     );
 
     await fillCurrencyInput(
-      page.getByRole('textbox', { name: 'YTD Salary' }).filter({ visible: true }),
+      page
+        .getByRole('textbox', { name: 'Salary already paid this tax year' })
+        .filter({ visible: true }),
       12570,
     );
     await fillCurrencyInput(
-      page.getByRole('textbox', { name: 'YTD Dividends' }).filter({ visible: true }),
+      page
+        .getByRole('textbox', { name: 'Dividends already paid this tax year' })
+        .filter({ visible: true }),
       5000,
     );
     await calculateAndView(page);
-    await expect(conflict).toBeEmpty();
+    await expect(conflict.getByText(/already paid.*exceed/i)).toHaveCount(0);
     await expect(
       strategies.getByText(/Salary and dividends are full-year estimates/),
     ).toBeVisible();
@@ -1161,23 +1176,23 @@ test.describe('Director Intelligence critical @critical', () => {
       .getByRole('button', { name: 'Close', exact: true })
       .first()
       .click();
-    await expect(page.locator('[data-director-section="director-summary"]')).toContainText(
-      formatCurrency(reported.salary, 0),
-    );
-    await expect(page.locator('[data-director-section="director-summary"]')).toContainText(
-      formatCurrency(reported.dividends, 0),
-    );
-    await expect(page.locator('[data-director-section="director-summary"]')).toContainText(
-      formatCurrency(reported.corporationTax, 0),
-    );
-    await expect(page.locator('[data-director-section="director-recommendation"]')).toContainText(
-      formatCurrency(reported.takeHome, 0),
+    const answer = page.getByRole('region', { name: 'Estimated annual pay' });
+    await expect(answer).toContainText(formatCurrency(reported.salary));
+    await expect(answer).toContainText(formatCurrency(reported.dividends));
+    await expect(answer).toContainText(formatCurrency(reported.takeHome));
+    await openResultDetails(page, 'Company workings');
+    await expect(detailRowValue(page, 'Corporation Tax', 'Estimated Corporation Tax')).toHaveText(
+      formatCurrency(reported.corporationTax),
     );
 
     await fillCurrencyInput(visibleInputByTestId(page, 'director-revenue-input'), 500000);
     await fillCurrencyInput(visibleInputByTestId(page, 'director-expenses-input'), 0);
     await calculateAndView(page);
-    await expect(page.getByRole('heading', { name: 'Take it all as salary' })).toBeVisible();
+    await expect(
+      page
+        .getByRole('region', { name: 'Estimated annual pay' })
+        .getByText('All Salary', { exact: true }),
+    ).toBeVisible();
     await expectBlocked(/unavailable for this setup/, 1);
   });
 
@@ -1340,14 +1355,14 @@ test.describe('Director Intelligence critical @critical', () => {
     await expect(survival).toContainText('check accumulated realised profits and losses');
     await expect(survival).not.toContainText("Dividends aren't possible");
     await expect(survival).toContainText('Other work, voluntary contributions and NI credits');
-    await expect(page.getByRole('heading', { name: 'Compare Strategies' })).toBeHidden();
+    await expect(page.getByRole('heading', { name: 'Compare annual pay' })).toBeHidden();
 
     await fillCurrencyInput(revenueInput, 90000);
     await fillCurrencyInput(expensesInput, 90000);
     await expect(survival).toHaveCount(0);
     await calculateAndView(page);
     await expect(survival).toBeVisible();
-    const learn = page.getByRole('region', { name: 'Check before you decide' });
+    const learn = await openResultDetails(page, 'Assumptions and guidance');
     await expect(learn.getByRole('link', { name: /VAT registration rules/i })).toBeVisible();
     await expect(learn.getByText('VAT Registration Required')).toHaveCount(0);
     await expect(learn.getByText(/counted from when the expectation arose/i)).toBeVisible();
@@ -1407,10 +1422,25 @@ async function selectEngland(page: Page): Promise<void> {
   );
 }
 
+function optionRow(scope: Locator, name: string): Locator {
+  return scope.getByRole('rowheader', { name: new RegExp(`^${name}(?:[ ,]|$)`) }).locator('..');
+}
+
+function optionAmount(row: Locator, label: string): Locator {
+  return row.getByText(label, { exact: true }).locator('xpath=following-sibling::span');
+}
+
+async function openResultDetails(page: Page, title: string): Promise<Locator> {
+  const summary = page.locator('summary').filter({ hasText: title });
+  const disclosure = summary.locator('..');
+  if ((await disclosure.getAttribute('open')) === null) await summary.click();
+  return disclosure;
+}
+
 function detailRowValue(page: Page, cardTitle: string, rowLabel: string): Locator {
   return page
     .locator('[data-director-section="director-details"] div.rounded-sm')
-    .filter({ has: page.getByRole('heading', { name: cardTitle, exact: true }) })
+    .filter({ has: page.getByText(cardTitle, { exact: true }).and(page.locator('h4')) })
     .getByText(rowLabel, { exact: true })
     .locator('xpath=following-sibling::dd[1]');
 }
@@ -1505,12 +1535,12 @@ test.describe('Director resolved monthly financials @critical', () => {
       .getByText('Company loss (estimate)', { exact: true })
       .locator('xpath=following-sibling::div');
     // No trading loss: £6,708 salary plus (£6,708 - £5,000) × 15% employer NI.
-    await expect(loss).toHaveText('£6,964');
+    await expect(loss).toHaveText('£6,964.20');
 
     await fillCurrencyInput(expenses, 3000);
     await calculateAndView(page);
     // £1,000 monthly trading loss for 12 months plus the same illustrative payroll.
-    await expect(loss).toHaveText('£18,964');
+    await expect(loss).toHaveText('£18,964.20');
 
     await openOptions(page, 'Company adjustments');
     await fillCurrencyInput(
@@ -1518,7 +1548,7 @@ test.describe('Director resolved monthly financials @critical', () => {
       3000,
     );
     await calculateAndView(page);
-    await expect(loss).toHaveText('£21,964');
+    await expect(loss).toHaveText('£21,964.20');
     await expect(page.getByRole('heading', { name: 'Estimated draw this month' })).toHaveCount(0);
 
     await openOptions(page, 'Company adjustments');
@@ -1527,7 +1557,7 @@ test.describe('Director resolved monthly financials @critical', () => {
       .filter({ visible: true })
       .click();
     await calculateAndView(page);
-    await expect(loss).toHaveText('£18,964');
+    await expect(loss).toHaveText('£18,964.20');
   });
 });
 
@@ -1571,48 +1601,54 @@ test('JGF-170 A: compares affordably funded low-profit recruiter strategies @cri
   const strategies = page.getByRole('region', { name: 'Strategy comparison' });
   await expect(strategies).toHaveCount(0);
   await calculateAndView(page);
-  await expect(strategies.getByRole('heading', { name: 'Your Setup' })).toBeVisible();
-  await expect(strategies.getByText('Not set.', { exact: true })).toBeVisible();
+  await expect(strategies.getByRole('rowheader', { name: 'Your current pay' })).toHaveCount(0);
 
-  await openOptions(page, 'Scenario options and existing pay');
-  await fillCurrencyInput(amount('Your Current Salary'), recruiter.input.yourSetupSalary);
-  await fillCurrencyInput(amount('Your Current Dividends'), recruiter.input.yourSetupDividends);
-  await button('Apply').click();
+  await strategies.getByRole('button', { name: 'Compare my current pay' }).press('Enter');
+  await expect(page.locator('summary').filter({ hasText: 'Compare my current pay' })).toBeFocused();
+  await fillCurrencyInput(
+    amount('Expected full-year salary from this company'),
+    recruiter.input.yourSetupSalary,
+  );
+  await fillCurrencyInput(
+    amount('Expected full-year dividends from this company'),
+    recruiter.input.yourSetupDividends,
+  );
+  await button('Apply to comparison').click();
   await expect(strategies).toHaveCount(0);
   await calculateAndView(page);
 
-  const currency = referenceWholePounds.format;
   const cases = [
     ['All Salary', recruiter.expected.allSalary],
     ['All Dividends', recruiter.expected.allDividends],
-    ['Your Setup', recruiter.expected.yourSetup],
+    ['Your current pay', recruiter.expected.yourSetup],
   ] as const;
   for (const [name, expected] of cases) {
-    const heading = strategies.getByRole('heading', { name, exact: true });
-    const card =
-      name === 'Your Setup'
-        ? heading.locator('../../..')
-        : strategies
-            .getByRole('article')
-            .filter({ has: page.getByRole('heading', { name, exact: true }) });
+    const row = optionRow(strategies, name);
     for (const [label, value] of [
       ['Salary', expected.salary],
       ['Dividends', expected.dividends],
-      ['Total NI', expected.employerNI + expected.employeeNI],
-      ['Take-Home', expected.takeHome],
+      ['Take-home', expected.takeHome],
     ] as const) {
-      await expect(
-        card
-          .getByText(label, { exact: true })
-          .locator('..')
-          .getByText(currency(value), { exact: true }),
-      ).toBeVisible();
+      await expect(optionAmount(row, label)).toHaveText(formatCurrency(value));
     }
+  }
+  const currentPay = optionRow(strategies, 'Your current pay');
+  await expect(optionAmount(currentPay, 'Take-home difference')).toHaveText('-£78.37');
+  await expect(optionAmount(currentPay, 'Period profit retained')).toHaveText('£0.00');
+  await openResultDetails(page, 'Tax and National Insurance by option');
+  for (const [name, expected] of cases) {
+    const option = strategies
+      .getByRole('listitem')
+      .filter({ has: page.getByText(name, { exact: true }) });
+    await expect(option).toContainText(
+      `Total NI ${formatCurrency(expected.employerNI + expected.employeeNI)}`,
+    );
   }
   await expect(detailRowValue(page, 'Corporation Tax', 'Estimated Corporation Tax')).toHaveText(
     formatCurrency(recruiter.expected.allSalary.corporationTax),
   );
 
+  await openOptions(page, 'Scenario options');
   await selectDropdownOption(
     page,
     page.getByRole('combobox', { name: 'Strategy', exact: true }).filter({ visible: true }),
@@ -1633,6 +1669,107 @@ test('JGF-170 A: compares affordably funded low-profit recruiter strategies @cri
   await expect(dividend('Dividends subject to positive rates')).toHaveText('£0.00');
 });
 
+test('JGF-124: full B compares current pay, retains profit and reflows at 320px @critical', async ({
+  page,
+}) => {
+  expectDirectorReferenceYear();
+  await openDirectorGuide(page);
+  const periods = page
+    .getByRole('region', { name: 'Director calculator' })
+    .getByRole('link', { name: /first, short or split accounts/i });
+  await periods.press('Enter');
+  await expect(page.locator('#director-periods')).toBeFocused();
+  await expect(
+    page.getByRole('link', { name: 'Check your Corporation Tax periods', exact: true }),
+  ).toBeVisible();
+  await selectEngland(page);
+  await fillCurrencyInput(
+    visibleInputByTestId(page, 'director-revenue-input'),
+    consultancy.input.revenue,
+  );
+  await fillCurrencyInput(
+    visibleInputByTestId(page, 'director-expenses-input'),
+    consultancy.input.expenses,
+  );
+  await openOptions(page, 'Company adjustments');
+  await page
+    .getByRole('spinbutton', { name: 'Associated Companies' })
+    .fill(String(consultancy.input.associatedCompaniesCount));
+  await currentCalculateButton(page).press('Enter');
+
+  const results = page.getByRole('region', { name: 'Director results' });
+  const strategies = results.getByRole('table', { name: 'Full-year pay options' });
+  await expect(results.getByRole('heading', { name: 'Your results' })).toBeFocused();
+  await expect(optionAmount(optionRow(strategies, 'Baseline Mix'), 'Take-home')).toHaveText(
+    '£54,560.19',
+  );
+  await expect(optionAmount(optionRow(strategies, 'All Salary'), 'Take-home')).toHaveText(
+    '£51,283.48',
+  );
+  await expect(optionAmount(optionRow(strategies, 'All Dividends'), 'Take-home')).toHaveText(
+    '£52,956.21',
+  );
+  await expect(
+    results.getByRole('region', { name: 'Projected company and personal budgets' }),
+  ).toContainText('£16,828.54');
+  await expect(
+    results.getByRole('region', { name: 'Projected company and personal budgets' }),
+  ).toContainText('£8,611.27');
+  await expect(results.getByRole('region', { name: 'Checks before you act' })).toContainText(
+    'Before paying dividends',
+  );
+  await expect(results.getByText('VAT Registration', { exact: true })).toBeHidden();
+
+  await results.getByRole('button', { name: 'Compare my current pay' }).press('Enter');
+  const currentPaySummary = page.locator('summary').filter({ hasText: 'Compare my current pay' });
+  await expect(currentPaySummary).toBeFocused();
+  const salary = page.getByRole('textbox', { name: 'Expected full-year salary from this company' });
+  const dividends = page.getByRole('textbox', {
+    name: 'Expected full-year dividends from this company',
+  });
+  const apply = page.getByRole('button', { name: 'Apply to comparison' });
+  await fillCurrencyInput(salary, consultancy.expected.optimalMix.salary);
+  await expect(dividends).toHaveValue('');
+  await apply.press('Enter');
+  await expect(strategies).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Email My Results' })).toHaveCount(0);
+  await calculateAndView(page);
+  const currentPay = optionRow(strategies, 'Your current pay');
+  await expect(optionAmount(currentPay, 'Take-home')).toHaveText('£12,570.00');
+  await expect(optionAmount(currentPay, 'Take-home difference')).toHaveText('-£41,990.19');
+  await expect(optionAmount(currentPay, 'Period profit retained')).toHaveText('£50,601.46');
+  await expect(optionAmount(currentPay, 'Dividends')).toHaveText('£0.00 (left blank)');
+
+  await page.setViewportSize({ width: 320, height: 800 });
+  await expect(
+    strategies.getByRole('columnheader', { name: 'Period profit retained' }),
+  ).toHaveCount(1);
+  await expect(strategies.getByRole('row')).toHaveCount(5);
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
+      ),
+    )
+    .toBe(true);
+  await results.getByRole('button', { name: 'Edit current pay' }).press('Enter');
+  await expect(currentPaySummary).toBeFocused();
+  await openOptions(page, 'Amounts already taken');
+  const paid = page.getByRole('textbox', { name: 'Salary already paid this tax year' });
+  await fillCurrencyInput(paid, 20000);
+  await fillCurrencyInput(salary, 40000);
+  await fillCurrencyInput(dividends, 0);
+  await apply.press('Enter');
+  await calculateAndView(page);
+  await expect(optionAmount(currentPay, 'Salary')).toHaveText('£40,000.00');
+  await expect(optionAmount(currentPay, 'Dividends')).toHaveText('£0.00');
+  await expect(results.getByRole('region', { name: 'Checks before you act' })).toContainText(
+    'Salary already paid (£20,000.00)',
+  );
+  await openResultDetails(page, 'Company workings');
+  await expect(detailRowValue(page, 'Corporation Tax', 'Estimated Corporation Tax')).toBeVisible();
+});
+
 test('JGF-37 / JGF-170 C: uses only the submitted cash and reserves to cap the draw @critical', async ({
   page,
 }) => {
@@ -1644,17 +1781,15 @@ test('JGF-37 / JGF-170 C: uses only the submitted cash and reserves to cap the d
     page.getByRole('textbox', { name, exact: true }).filter({ visible: true });
   const commitments = amount('Additional committed cash');
   const bank = amount('Cash In Bank');
-  await openOptions(page, 'Scenario options and existing pay');
+  await openOptions(page, 'Scenario options');
   const strategy = page
     .getByRole('combobox', { name: 'Strategy', exact: true })
     .filter({ visible: true });
-  const panel = page.getByRole('heading', { name: 'Estimated draw this month' }).locator('..');
+  const panel = page.getByRole('region', { name: 'Monthly cash estimate' });
   const draw = panel
     .getByRole('heading', { name: 'Estimated draw this month' })
     .locator('xpath=following-sibling::p[1]');
-  const poundsAndPence = new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP' });
-  const currency = (value: number) =>
-    (Number.isInteger(value) ? referenceWholePounds : poundsAndPence).format(value);
+  const currency = formatCurrency;
   const { blank, explicitZero, payable, exhausted, bufferShort, zeroBank, withPayroll } =
     contractor.cash;
   const confirmation = standardCompanyDatesConfirmation(page);
@@ -1670,9 +1805,6 @@ test('JGF-37 / JGF-170 C: uses only the submitted cash and reserves to cap the d
   ) => {
     const value = currency(expected.safeMonthlyDraw);
     await expect(draw).toHaveText(value);
-    await expect(
-      page.getByRole('article', { name: `Estimated draw this month of ${value}`, exact: true }),
-    ).toBeVisible();
     await expect(panel.getByText(currency(expected.requiredBuffer), { exact: true })).toBeVisible();
     if (expected.spendingShortfall > 0) {
       await expect(panel).toContainText(
@@ -1711,13 +1843,21 @@ test('JGF-37 / JGF-170 C: uses only the submitted cash and reserves to cap the d
   await calculateAndView(page);
 
   await expectDraw(blank.expected);
-  await expect(panel).toContainText('Additional commitments were left blank');
+  await expect(panel).toContainText('Left blank · excluded');
+  await expect(panel).toContainText(
+    'Corporation Tax and employer NI reserve for the full projection',
+  );
   await expect(
-    page.getByRole('article', {
-      name: `Corporation tax of ${currency(contractor.expected.allDividends.corporationTax)} to set aside`,
+    panel.getByText(formatCurrency(-contractor.expected.allDividends.corporationTax), {
       exact: true,
     }),
   ).toBeVisible();
+  await expect(panel).toContainText('Projected monthly take-home caps the draw at £1,053.00.');
+  const cashLeft = panel
+    .getByText('Cash left for a draw', { exact: true })
+    .locator('..')
+    .locator('dd');
+  await expect(cashLeft).toHaveText('£2,136.00');
 
   await confirmation.check();
   await expect(calendar).toBeVisible();
@@ -1728,7 +1868,7 @@ test('JGF-37 / JGF-170 C: uses only the submitted cash and reserves to cap the d
     true,
   );
   expect(staleDownloads).toBe(0);
-  await expect(bank).toHaveValue(currency(blank.input.cashInBank));
+  await expect(bank).toHaveValue(referenceWholePounds.format(blank.input.cashInBank));
 
   await expectWithheld('Select Calculate in Your Numbers');
 
@@ -1736,7 +1876,7 @@ test('JGF-37 / JGF-170 C: uses only the submitted cash and reserves to cap the d
   await commitments.blur();
 
   await expectDraw(blank.expected);
-  await expect(panel).toContainText('Additional commitments were left blank');
+  await expect(panel).toContainText('Left blank · excluded');
   await expect(confirmation).not.toBeChecked();
   await confirmation.check();
   await expect(calendar).toBeVisible();
@@ -1744,9 +1884,9 @@ test('JGF-37 / JGF-170 C: uses only the submitted cash and reserves to cap the d
   await fillCurrencyInput(commitments, payable.input.additionalCommittedCash);
   await calculateAndView(page);
   await expectDraw(payable.expected);
-  await expect(panel).toContainText(
-    `deducts ${currency(payable.input.additionalCommittedCash)} in additional commitments`,
-  );
+  await expect(
+    panel.getByText(formatCurrency(-payable.input.additionalCommittedCash), { exact: true }),
+  ).toBeVisible();
 
   await fillCurrencyInput(commitments, -1);
   await expect(commitments).toHaveAttribute('aria-invalid', 'true');
@@ -1771,19 +1911,21 @@ test('JGF-37 / JGF-170 C: uses only the submitted cash and reserves to cap the d
   await fillCurrencyInput(commitments, bufferShort.input.additionalCommittedCash);
   await calculateAndView(page);
   await expectDraw(bufferShort.expected);
-  await expect(page.getByText('Cash Buffer Shortfall.', { exact: true })).toHaveCount(1);
+  await expect(page.getByText('Cash buffer shortfall.', { exact: true })).toHaveCount(1);
 
   await fillCurrencyInput(commitments, explicitZero.input.additionalCommittedCash);
   await calculateAndView(page);
   await expectDraw(explicitZero.expected);
-  await expect(panel.getByText(/Additional commitments were left blank/)).toHaveCount(0);
-  await expect(panel).toContainText('deducts £0 in additional commitments');
+  await expect(panel.getByText(/Left blank · excluded/)).toHaveCount(0);
+  await expect(
+    panel.getByText('Additional commitments', { exact: true }).locator('..').locator('dd'),
+  ).toHaveText('£0.00');
 
   await replaceText(commitments, '');
   await commitments.blur();
   await calculateAndView(page);
   await expectDraw(blank.expected);
-  await expect(panel).toContainText('Additional commitments were left blank');
+  await expect(panel).toContainText('Left blank · excluded');
 
   await fillCurrencyInput(bank, zeroBank.input.cashInBank);
   await calculateAndView(page);
@@ -1962,13 +2104,16 @@ test.describe('Director Intelligence currency inputs @critical', () => {
     await standardCompanyDatesConfirmation(page).check();
     await expect(calendar).toBeVisible();
 
-    await openOptions(page, 'Add standard reminders', 'Scenario options and existing pay');
+    await openOptions(page, 'Add standard reminders', 'Compare my current pay');
     await periodEnd.fill('2026-1');
-    await fillCurrencyInput(page.getByRole('textbox', { name: 'Your Current Salary' }), 500);
+    await fillCurrencyInput(
+      page.getByRole('textbox', { name: 'Expected full-year salary from this company' }),
+      500,
+    );
     await expect(summary).toHaveCount(0);
     await expect(recommendation).toHaveCount(0);
     await periodEnd.fill('2026-12-31');
-    await page.getByRole('button', { name: 'Reset Draft', exact: true }).click();
+    await page.getByRole('button', { name: 'Discard changes', exact: true }).click();
     await expect(recommendation).toBeVisible();
 
     await page.getByRole('button', { name: 'Monthly', exact: true }).click();
@@ -1993,18 +2138,21 @@ test.describe('Director Intelligence currency inputs @critical', () => {
     await standardCompanyDatesConfirmation(page).check();
     await expect(calendar).toBeVisible();
 
-    await openOptions(page, 'Add standard reminders', 'Scenario options and existing pay');
-    await fillCurrencyInput(page.getByRole('textbox', { name: 'Your Current Salary' }), 500);
+    await openOptions(page, 'Add standard reminders', 'Compare my current pay');
+    await fillCurrencyInput(
+      page.getByRole('textbox', { name: 'Expected full-year salary from this company' }),
+      500,
+    );
     await replaceText(revenueInput, '-500');
     await revenueInput.blur();
     await periodEnd.fill('2026-02-29');
     await currentCalculateButton(page).click();
     await expect(summary).toContainText('Check 2 fields before calculating.');
     await expect(summary).toContainText(
-      'Apply or discard your changes in Compare My Setup before calculating.',
+      'Apply or discard your changes in Compare my current pay before calculating.',
     );
     await expect(currentCalculateButton(page)).toHaveAccessibleDescription(
-      /Check 2 fields before calculating\.\s*Apply or discard your changes in Compare My Setup/,
+      /Check 2 fields before calculating\.\s*Apply or discard your changes in Compare my current pay/,
     );
     await page
       .getByRole('button', { name: 'Reset', exact: true })
@@ -2136,7 +2284,8 @@ test.describe('Director input help @critical', () => {
       'Amounts already taken',
       'Income and payroll',
       'Company adjustments',
-      'Scenario options and existing pay',
+      'Scenario options',
+      'Compare my current pay',
       'Add standard reminders',
     );
     const visibleButton = (name: string) =>
@@ -2331,9 +2480,11 @@ test.describe('Director input help @critical', () => {
       1000,
     );
     await calculateAndView(page);
+    await openResultDetails(page, 'Assumptions and guidance');
     const notes = page.getByTestId('director-estimate-notes');
     await expect(notes).not.toContainText('An earlier entry was marked as including VAT.');
     await expect(notes).not.toContainText('VAT has not been removed');
+    await openResultDetails(page, 'Assumptions and guidance');
     await expect(notes).toContainText(
       'your other job has a separate National Insurance calculation',
     );
@@ -2344,7 +2495,7 @@ test.describe('Director input help @critical', () => {
     await expect(notes).toContainText(
       'Unused allowance from the previous three tax years may help',
     );
-    await expect(notes).toContainText('high income or some pension withdrawals can reduce');
+    await expect(notes).toContainText(/high income or some pension withdrawals can reduce/i);
     await expect(notes).not.toContainText('restrict the relief');
   });
 });

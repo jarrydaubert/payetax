@@ -40,38 +40,48 @@ function comparison(recommended: 'allSalary' | 'optimalMix' | 'allDividends', sa
 }
 
 describe('RecommendationHero', () => {
-  it('renders the recommended strategy with take-home and savings', () => {
+  it('renders the recommended strategy with take-home and projected budgets', () => {
     const result = comparison('optimalMix', 4000);
     mockUseActiveDirectorScenario.mockReturnValue({
       comparison: result,
       selectedStrategy: 'optimalMix',
       isRecommended: true,
-      financials: { totalTax: 13000, totalNI: 0 },
+      activeScenarioName: 'Baseline Mix',
+      financials: {
+        companyTaxBudget: 8000,
+        personalBudget: 5000,
+        scenario: result.strategies.optimalMix,
+      },
       activeScenario: result.strategies.optimalMix,
     });
 
     render(<RecommendationHero />);
 
-    expect(screen.getByText('Optimal salary & dividend mix')).toBeInTheDocument();
-    expect(screen.getByText('£45,000')).toBeInTheDocument();
-    expect(screen.getByText('vs all salary')).toBeInTheDocument();
-    expect(screen.getByText('+£4,000')).toBeInTheDocument();
+    expect(screen.getByText('Baseline Mix')).toBeInTheDocument();
+    expect(screen.getByText('£45,000.00')).toBeInTheDocument();
+    expect(screen.getByText('Company tax and NI budget')).toBeInTheDocument();
+    expect(screen.getByText('Personal tax budget')).toBeInTheDocument();
   });
 
-  it('hides the savings figure when all-salary is recommended', () => {
+  it('uses the same option name when all-salary is recommended', () => {
     const result = comparison('allSalary', 0);
     mockUseActiveDirectorScenario.mockReturnValue({
       comparison: result,
       selectedStrategy: 'allSalary',
       isRecommended: true,
-      financials: { totalTax: 13000, totalNI: 0 },
+      activeScenarioName: 'All Salary',
+      financials: {
+        companyTaxBudget: 8000,
+        personalBudget: 5000,
+        scenario: result.strategies.allSalary,
+      },
       activeScenario: result.strategies.allSalary,
     });
 
     render(<RecommendationHero />);
 
-    expect(screen.getByText('Take it all as salary')).toBeInTheDocument();
-    expect(screen.queryByText('vs all salary')).not.toBeInTheDocument();
+    expect(screen.getByText('All Salary')).toBeInTheDocument();
+    expect(screen.getByText('Company tax and NI budget')).toBeInTheDocument();
   });
 
   it('renders nothing without a positive-profit comparison', () => {

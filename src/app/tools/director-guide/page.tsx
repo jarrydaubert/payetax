@@ -101,7 +101,12 @@ export default function DirectorGuidePage() {
             <summary className='min-h-9 cursor-pointer py-2 text-sm font-semibold text-primary'>
               First, short or split accounts, or unsure which period to use?
             </summary>
-            <ol className='max-w-prose list-decimal space-y-2 pb-2 pl-5 text-sm text-muted-foreground'>
+            {/* biome-ignore lint/correctness/useUniqueElementIds: Stable target for period guidance links. */}
+            <ol
+              id='director-periods'
+              tabIndex={-1}
+              className='max-w-prose list-decimal space-y-2 pb-2 pl-5 text-sm text-muted-foreground'
+            >
               <li>
                 Check the start and end of each period in your HMRC business tax account. Compare
                 these with your company accounts. One set of accounts can cover two Corporation Tax

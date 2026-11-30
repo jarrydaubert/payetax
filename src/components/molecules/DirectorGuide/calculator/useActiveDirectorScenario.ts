@@ -27,8 +27,16 @@ export function useActiveDirectorScenario() {
     return scenario;
   }, [comparison, customSalaryScenario, selectedStrategy]);
 
+  const namedStrategy = selectedStrategy ? comparison?.strategies[selectedStrategy].name : null;
+  const activeScenarioName = customSalaryScenario
+    ? profitWhatIfPercent
+      ? 'Custom salary and profit'
+      : 'Custom salary'
+    : namedStrategy;
+
   return {
     selectedStrategy,
+    activeScenarioName,
     exploration,
     isCustomSalary: customSalaryScenario !== null,
     isRecommended:

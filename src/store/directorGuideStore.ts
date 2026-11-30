@@ -68,7 +68,7 @@ export type DirectorGuideMode = 'annual' | 'monthly';
 export type StrategyObjective = 'maximizeTakeHome' | 'minimizeNI';
 export type DirectorStrategyKey = StrategyComparison['recommended'];
 export const UNAPPLIED_SETUP_ERROR =
-  'Apply or discard your changes in Compare My Setup before calculating.';
+  'Apply or discard your changes in Compare my current pay before calculating.';
 
 interface DirectorDraftScenario {
   selectedStrategy: DirectorStrategyKey | null;
