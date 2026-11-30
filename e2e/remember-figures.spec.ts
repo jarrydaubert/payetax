@@ -214,8 +214,7 @@ test('Director legacy Restore is keyboard reachable and remembers the input acro
     figureControls(page).getByText(/Choose Restore or Clear to enable this checkbox/),
   ).toBeVisible();
   await expect(revenue(page)).toHaveValue('');
-  await page.getByRole('button', { name: 'Hide inputs panel' }).click();
-  await expect(restore).toHaveCount(0);
+  await expect(restore).toBeVisible();
   await page.getByRole('button', { name: 'Review saved figures' }).press('Enter');
   await expect(restore).toBeFocused();
   await page.keyboard.press('Tab');
@@ -407,7 +406,6 @@ test('remembering controls remain usable on a narrow Director screen and privacy
 }, testInfo) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/tools/director-guide', { waitUntil: 'networkidle' });
-  await page.getByRole('button', { name: 'Open calculator inputs' }).click();
   await checkbox(page).press('Space');
   await expect(checkbox(page)).toBeChecked();
   await checkbox(page).press('Space');

@@ -352,7 +352,9 @@ describe('Director Intelligence calculator components', () => {
       expect(screen.getByText('Your Setup')).toBeInTheDocument();
       expect(screen.getByText(/Not set\./i)).toBeInTheDocument();
       expect(
-        screen.getByText(/Add your salary and dividends in Full Inputs to compare/i),
+        screen.getByText(
+          /Add your salary and dividends under Scenario options and existing pay to compare/i,
+        ),
       ).toBeInTheDocument();
     });
 

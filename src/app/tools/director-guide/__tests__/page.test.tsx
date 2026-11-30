@@ -7,7 +7,7 @@ jest.mock('@/components/organisms/DirectorGuide', () => ({
 }));
 
 describe('DirectorGuidePage', () => {
-  it('renders FAQ schema copy as visible page text', () => {
+  it('keeps FAQ schema copy in server-rendered disclosures', () => {
     render(<DirectorGuidePage />);
 
     expect(screen.getByText('Director dashboard shell')).toBeInTheDocument();
@@ -16,7 +16,7 @@ describe('DirectorGuidePage', () => {
     ).toBeInTheDocument();
 
     for (const item of directorGuideFaqItems) {
-      expect(screen.getByRole('heading', { name: item.question })).toBeInTheDocument();
+      expect(screen.getByText(item.question)).toBeInTheDocument();
       expect(screen.getByText(item.answer)).toBeInTheDocument();
     }
   });

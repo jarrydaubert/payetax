@@ -63,7 +63,7 @@ export function RecommendationHero({ className }: RecommendationHeroProps) {
           </div>
         </div>
 
-        <dl className='grid grid-cols-2 gap-4 border-t border-border/60 pt-4 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-6'>
+        <dl className='grid grid-cols-1 gap-4 border-t border-border/60 pt-4 sm:grid-cols-2 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-6'>
           <div>
             <dt className='text-xs tracking-wider text-muted-foreground uppercase'>
               Estimated tax and NI

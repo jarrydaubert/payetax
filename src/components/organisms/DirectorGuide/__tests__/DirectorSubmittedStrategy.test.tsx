@@ -3,7 +3,7 @@ import { StrategyComparisonTable } from '@/components/molecules/DirectorGuide/ca
 import { TaxPots } from '@/components/molecules/DirectorGuide/calculator/TaxPots';
 import { useActiveDirectorScenario } from '@/components/molecules/DirectorGuide/calculator/useActiveDirectorScenario';
 import { DetailCards } from '@/components/molecules/DirectorGuide/dashboard/DetailCards';
-import { EducationPanel } from '@/components/molecules/DirectorGuide/dashboard/EducationPanel';
+import { DirectorWarnings } from '@/components/molecules/DirectorGuide/dashboard/DirectorWarnings';
 import { RecommendationHero } from '@/components/molecules/DirectorGuide/dashboard/RecommendationHero';
 import { SummaryCards } from '@/components/molecules/DirectorGuide/dashboard/SummaryCards';
 import { useDirectorEmailUnavailableReason } from '@/components/molecules/DirectorGuide/useDirectorEmailUnavailableReason';
@@ -51,7 +51,7 @@ describe('submitted Director strategies (JGF-148)', () => {
         <SummaryCards />
         <TaxPots />
         <StrategyComparisonTable />
-        <EducationPanel />
+        <DirectorWarnings />
       </>,
     );
     expect(screen.getByRole('heading', { name: 'All Salary', level: 2 })).toBeInTheDocument();

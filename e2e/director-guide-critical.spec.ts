@@ -27,39 +27,25 @@ import {
 } from '../src/test/directorReferenceFixtures/referenceCompanies';
 import { checkVisibleInputHelp } from './helpers/input-help';
 
-const DIRECTOR_WELCOME_DISMISS_KEY = 'directorGuideWelcome:dismissed:v1';
-
 test.describe('Director privacy controls @critical', () => {
   test.use({ storageState: { cookies: [], origins: [] } });
 
-  test('direct entry offers consent and keyboard-accessible privacy routes', async ({
-    page,
-    isMobile,
-  }) => {
+  test('direct entry offers consent and keyboard-accessible privacy routes', async ({ page }) => {
     await page.goto('/tools/director-guide');
     await expect(page.getByTestId('cookie-banner')).toBeVisible();
-    if (isMobile) {
-      await page.getByRole('button', { name: 'Open calculator inputs' }).click();
-      const drawer = page.getByRole('dialog', { name: 'Your Numbers' });
-      await expect(drawer).toBeVisible();
-      await expect(page.getByRole('complementary', { name: 'Cookie preferences' })).toHaveCount(0);
-      await drawer.getByRole('button', { name: 'View results' }).press('Tab');
-      expect(
-        await page.evaluate(
-          () => document.activeElement?.closest('[data-testid="cookie-banner"]') !== null,
-        ),
-      ).toBe(false);
-      await drawer.getByRole('button', { name: 'Close your numbers panel' }).click();
-    }
     await page.getByTestId('cookie-reject-all').click();
+    const skip = page.getByRole('link', { name: 'Skip to main content' });
+    await expect(skip).toHaveCount(1);
+    await skip.press('Enter');
+    await expect(page.getByRole('main')).toBeFocused();
 
-    const navigation = page.getByRole('navigation', { name: 'Privacy and compliance' });
+    const navigation = page.getByRole('navigation', { name: 'Footer navigation' });
     const privacy = navigation.getByRole('link', { name: 'Privacy', exact: true });
     const settings = navigation.getByRole('button', { name: 'Cookie Settings' });
     const compliance = navigation.getByRole('link', { name: 'Compliance', exact: true });
-    await expect(privacy).toBeInViewport();
-    await expect(settings).toBeInViewport();
-    await expect(compliance).toBeInViewport();
+    await expect(privacy).toBeVisible();
+    await expect(settings).toBeVisible();
+    await expect(compliance).toBeVisible();
     await privacy.focus();
     await page.keyboard.press('Tab');
     await expect(settings).toBeFocused();
@@ -90,17 +76,6 @@ function visibleInputByTestId(page: Page, testId: string): Locator {
   return page.locator(`[data-testid="${testId}"]:visible`).first();
 }
 
-async function firstVisible(locator: Locator): Promise<Locator | null> {
-  const count = await locator.count();
-  for (let index = 0; index < count; index += 1) {
-    const candidate = locator.nth(index);
-    if (await candidate.isVisible().catch(() => false)) {
-      return candidate;
-    }
-  }
-  return null;
-}
-
 async function expectNumericValue(input: Locator, expected: number): Promise<void> {
   await expect.poll(async () => parseCurrency(await input.inputValue())).toBe(expected);
 }
@@ -123,59 +98,11 @@ async function selectDropdownOption(
   await expect(page.getByRole('listbox')).toHaveCount(0);
 }
 
-async function dismissWelcomeDialogIfPresent(page: Page): Promise<void> {
-  const dialog = page.getByRole('dialog', { name: 'Welcome to the Director Pay Calculator' });
-  const isVisible = await dialog.isVisible({ timeout: 1500 }).catch(() => false);
-  if (!isVisible) return;
-
-  await page.getByRole('button', { name: "Got it, let's start" }).click();
-  await expect
-    .poll(async () => {
-      if ((await dialog.count()) === 0) {
-        return 'closed';
-      }
-
-      return (
-        (await dialog
-          .first()
-          .getAttribute('data-state')
-          .catch(() => null)) ?? 'open'
-      );
-    })
-    .toBe('closed');
-}
-
-async function suppressWelcomeDialog(page: Page): Promise<void> {
-  await page.addInitScript((dismissKey) => {
-    window.localStorage.setItem(dismissKey, 'true');
-  }, DIRECTOR_WELCOME_DISMISS_KEY);
-}
-
-async function ensureInputsPanelIsVisible(
-  page: Page,
-  input = visibleInputByTestId(page, 'director-revenue-input'),
-): Promise<void> {
-  if (await input.isVisible().catch(() => false)) {
-    return;
+async function openOptions(page: Page, ...groups: string[]): Promise<void> {
+  for (const title of ['Adjust figures and options', ...groups]) {
+    const summary = page.locator('summary').filter({ hasText: title });
+    if ((await summary.locator('..').getAttribute('open')) === null) await summary.click();
   }
-
-  const openInputsButton = page.getByRole('button', { name: /open calculator inputs/i });
-  await expect(input.or(openInputsButton).first()).toBeVisible();
-  if (!(await input.isVisible())) {
-    await openInputsButton.click();
-  }
-
-  await expect(input).toBeVisible();
-}
-
-async function closeInputsPanelIfOpen(page: Page): Promise<void> {
-  const drawer = page.getByRole('dialog', { name: 'Your Numbers', includeHidden: true });
-  const closeInputsButton = page.getByRole('button', { name: /close your numbers panel/i }).first();
-  if ((await drawer.count()) > 0) {
-    await expect(closeInputsButton).toBeVisible();
-    await closeInputsButton.press('Enter');
-  }
-  await expect(drawer).toHaveCount(0);
 }
 
 function currentCalculateButton(page: Page) {
@@ -231,11 +158,7 @@ async function dragScenarioSlider(page: Page, testId: string, fraction: number) 
 }
 
 async function calculateAndView(page: Page) {
-  if (!(await currentCalculateButton(page).isVisible())) {
-    await page.getByRole('button', { name: 'Open calculator inputs' }).click();
-  }
   await currentCalculateButton(page).click();
-  await closeInputsPanelIfOpen(page);
 }
 
 test('JGF-150: a complete draft does not publish until Calculate @critical', async ({ page }) => {
@@ -245,16 +168,30 @@ test('JGF-150: a complete draft does not publish until Calculate @critical', asy
   await page.clock.install();
   await selectEngland(page);
   await page.clock.runFor(400);
-  await closeInputsPanelIfOpen(page);
 
   await expect(page.locator('[data-director-section="director-recommendation"]')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Email My Results' })).toHaveCount(0);
-  await ensureInputsPanelIsVisible(page);
+
   await page.getByRole('button', { name: 'Calculate', exact: true }).click();
-  await closeInputsPanelIfOpen(page);
 
   await expect(page.locator('[data-director-section="director-recommendation"]')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Email My Results' })).toBeEnabled();
+  const resultHeading = page.getByRole('heading', { name: 'Your results' });
+  const warnings = page.getByRole('region', { name: 'Check before you decide' });
+  await expect(resultHeading).toBeFocused();
+  await expect(resultHeading).toBeInViewport();
+  await expect(page.getByRole('main')).toHaveCount(1);
+  await expect(page.getByRole('dialog', { name: /Your Numbers|Learn/ })).toHaveCount(0);
+  await expect(warnings.getByText('Verify Distributable Profits', { exact: true })).toHaveCount(1);
+  await page.getByRole('link', { name: 'Back to your numbers' }).press('Enter');
+  await expect(page.getByRole('region', { name: 'Director calculator' })).toBeFocused();
+  await page.getByRole('button', { name: 'Plan company cash' }).press('Enter');
+  await expect(page.getByRole('heading', { name: 'Your numbers' })).toBeFocused();
+  await expect(resultHeading).toHaveCount(0);
+  await expect(warnings).toHaveCount(0);
+  await page.getByRole('button', { name: 'Compare my pay' }).press('Enter');
+  await expectNumericValue(visibleInputByTestId(page, 'director-revenue-input'), 100000);
+  await expect(resultHeading).toBeVisible();
 });
 
 test.describe('Director result currentness @critical', () => {
@@ -264,6 +201,7 @@ test.describe('Director result currentness @critical', () => {
     await fillCurrencyInput(visibleInputByTestId(page, 'director-revenue-input'), 100000);
     await fillCurrencyInput(visibleInputByTestId(page, 'director-expenses-input'), 20000);
     await selectEngland(page);
+    await openOptions(page, 'Add standard reminders');
     await page
       .getByRole('textbox', { name: 'Company Accounting Period End' })
       .filter({ visible: true })
@@ -286,16 +224,12 @@ test.describe('Director result currentness @critical', () => {
     await expect(page.getByText('Save this breakdown for your records')).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Email My Results' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Download .ics' })).toHaveCount(0);
-    const sidebarEmail = page.getByRole('button', { name: 'Email Results', exact: true });
-    if (await sidebarEmail.isVisible()) await expect(sidebarEmail).toBeDisabled();
   }
 
   async function expectScenarioB(page: Page) {
     await expect(profit(page, '£100,000')).toBeVisible();
     await expect(profit(page, '£80,000')).toHaveCount(0);
-    await expect(
-      page.getByRole('status').filter({ hasText: 'Results are up to date.' }),
-    ).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Your results' })).toBeVisible();
     const calendar = page.getByRole('button', { name: 'Download .ics' });
     await expect(calendar).toHaveCount(0);
     await standardCompanyDatesConfirmation(page).check();
@@ -326,10 +260,10 @@ test.describe('Director result currentness @critical', () => {
     page,
   }, testInfo) => {
     await showScenarioA(page);
+    await openOptions(page, 'Scenario options and existing pay');
     const hero = page.locator('[data-director-section="director-recommendation"]');
     await expect(hero).toContainText('£12,570 salary + £52,476 dividends');
 
-    await ensureInputsPanelIsVisible(page);
     const strategy = page.getByRole('combobox', { name: 'Strategy', exact: true });
     await selectDropdownOption(page, strategy, 'All Salary');
     await expectResultsWithheld(page);
@@ -370,7 +304,9 @@ test.describe('Director result currentness @critical', () => {
       contentType: 'image/png',
     });
     await page.reload();
-    await ensureInputsPanelIsVisible(page);
+    await expect(page.getByText(/In use: .*scenario options/)).toBeVisible();
+    await openOptions(page, 'Scenario options and existing pay');
+
     await expect(strategy).toHaveText('All Salary');
     await expectNumericValue(visibleInputByTestId(page, 'director-revenue-input'), 100000);
     await expectResultsWithheld(page);
@@ -380,7 +316,8 @@ test.describe('Director result currentness @critical', () => {
 
   test('JGF-150: Custom salary, profit reset and objective stay drafts', async ({ page }) => {
     await showScenarioA(page);
-    await ensureInputsPanelIsVisible(page);
+    await openOptions(page, 'Scenario options and existing pay');
+
     const salary = page.getByRole('slider', { name: 'Custom salary' });
     const profitAdjustment = page.getByRole('slider', { name: 'Company profit adjustment' });
     await expect(salary).toHaveAttribute('aria-valuenow', '0');
@@ -399,7 +336,9 @@ test.describe('Director result currentness @critical', () => {
     await expectResultsWithheld(page);
     await currentCalculateButton(page).click();
     await expect(
-      page.getByRole('alert').filter({ hasText: 'company budget or minimum salary' }),
+      page
+        .getByTestId('director-calculation-error')
+        .filter({ hasText: 'company budget or minimum salary' }),
     ).toBeVisible();
     await expect(salary).toHaveAttribute('aria-valuenow', requestedSalary ?? '');
     await expect(profitAdjustment).toHaveAttribute('aria-valuenow', '-45');
@@ -412,12 +351,13 @@ test.describe('Director result currentness @critical', () => {
     await expect(page.getByRole('heading', { name: 'Custom salary', exact: true })).toBeVisible();
     const hero = page.locator('[data-director-section="director-recommendation"]');
     const amounts = await hero.textContent();
-    await ensureInputsPanelIsVisible(page);
+
     await selectDropdownOption(
       page,
       page.getByRole('combobox', { name: 'Comparison objective' }),
       'Minimize NI',
     );
+    await openOptions(page, 'Add standard reminders');
     await page
       .getByRole('textbox', { name: 'Company Accounting Period End' })
       .filter({ visible: true })
@@ -430,7 +370,6 @@ test.describe('Director result currentness @critical', () => {
     );
     await expect(page.getByRole('button', { name: 'Email My Results' })).toBeDisabled();
 
-    await ensureInputsPanelIsVisible(page);
     await selectDropdownOption(
       page,
       page.getByRole('combobox', { name: 'Strategy', exact: true }),
@@ -446,10 +385,10 @@ test.describe('Director result currentness @critical', () => {
 
   test('JGF-150: monthly simulations use the submitted period and running costs', async ({
     page,
-    isMobile,
   }) => {
     await showScenarioA(page);
-    await ensureInputsPanelIsVisible(page);
+    await openOptions(page, 'Scenario options and existing pay');
+
     const button = (name: string) =>
       page.getByRole('button', { name, exact: true }).filter({ visible: true });
     const amount = (name: string) =>
@@ -478,47 +417,42 @@ test.describe('Director result currentness @critical', () => {
     await expect(page.getByText('£5,700', { exact: true })).toBeVisible();
     await expect(page.getByText('£900/mo below your spending target')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Email My Results' })).toBeDisabled();
-    const learn = page.getByRole('button', { name: /show learn panel/i }).filter({ visible: true });
-    await learn.click();
-    const visibleLearn = isMobile
-      ? page.getByRole('dialog', { name: 'Learn' })
-      : page
-          .getByRole('complementary')
-          .filter({ has: page.getByRole('heading', { name: 'Assumptions' }) });
-    await expect(visibleLearn.getByText('Monthly projection (6 months remaining)')).toBeVisible();
-    await expect(visibleLearn.getByText('Profit simulation', { exact: true })).toBeVisible();
-    await expect(visibleLearn.getByText('-25%', { exact: true })).toBeVisible();
-    if (isMobile) await visibleLearn.getByRole('button', { name: 'Close learn panel' }).click();
+    const warnings = page.getByRole('region', { name: 'Check before you decide' });
+    await warnings.locator('summary').filter({ hasText: 'Assumptions' }).click();
+    await expect(warnings.getByText('Monthly projection (6 months remaining)')).toBeVisible();
+    await expect(warnings.getByText('Profit simulation', { exact: true })).toBeVisible();
+    await expect(warnings.getByText('-25%', { exact: true })).toBeVisible();
 
-    const openInputs = page.getByRole('button', { name: 'Open calculator inputs' });
-    if (await openInputs.isVisible()) await openInputs.click();
     await button('Reset profit adjustment').click();
     await button('Annual').click();
     await expectNumericValue(visibleInputByTestId(page, 'director-revenue-input'), 100000);
     await expectResultsWithheld(page);
     await calculateAndView(page);
     await expect(profit(page, '£80,000')).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Monthly Draw Estimate' })).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'Estimated draw this month' })).toHaveCount(0);
   });
 
   test('JGF-150: Compare My Setup requires Apply or discard, and Reset withholds results', async ({
     page,
   }) => {
     await showScenarioA(page);
-    await ensureInputsPanelIsVisible(page);
-    const fullInputs = page
-      .getByRole('button', { name: 'Full Inputs', exact: true })
-      .filter({ visible: true });
-    await fullInputs.click();
+    await openOptions(page, 'Scenario options and existing pay');
+
     const setup = page
       .getByRole('textbox', { name: 'Your Current Salary' })
       .filter({ visible: true });
     await fillCurrencyInput(setup, 15000);
     await expectResultsWithheld(page);
+    await page.locator('summary').filter({ hasText: 'Adjust figures and options' }).click();
     await currentCalculateButton(page).click();
     await expect(
-      page.getByRole('alert').filter({ hasText: 'Apply or discard your changes' }),
+      page
+        .getByTestId('director-calculation-error')
+        .filter({ hasText: 'Apply or discard your changes' }),
     ).toBeVisible();
+
+    await page.getByRole('button', { name: 'Review existing pay' }).press('Enter');
+    await expect(setup).toBeFocused();
 
     const apply = page
       .getByRole('button', { name: 'Apply', exact: true })
@@ -528,8 +462,8 @@ test.describe('Director result currentness @critical', () => {
     await calculateAndView(page);
     const strategyResults = page.getByRole('region', { name: 'Strategy comparison' });
     await expect(strategyResults).toContainText('£15,000');
-    await ensureInputsPanelIsVisible(page);
-    if (!(await setup.isVisible())) await fullInputs.click();
+
+    await openOptions(page, 'Scenario options and existing pay');
     await replaceText(setup, '-500');
     await setup.blur();
     await expect(setup).toHaveAttribute('aria-invalid', 'true');
@@ -539,7 +473,10 @@ test.describe('Director result currentness @critical', () => {
     await expectNumericValue(setup, 15000);
     await expect(setup).not.toHaveAttribute('aria-invalid', 'true');
     await expectResultsWithheld(page);
-    await page.locator('aside:visible').getByRole('button', { name: 'Reset', exact: true }).click();
+    await page
+      .getByRole('region', { name: 'Director calculator' })
+      .getByRole('button', { name: 'Reset', exact: true })
+      .click();
     await expect(visibleInputByTestId(page, 'director-revenue-input')).toHaveValue('');
     await expectResultsWithheld(page);
   });
@@ -571,9 +508,7 @@ test.describe('Director result currentness @critical', () => {
     );
 
     await expectResultsWithheld(page);
-    await expect(
-      page.getByRole('status').filter({ hasText: 'Select Calculate in Your Numbers' }),
-    ).toBeVisible();
+    await expect(page.getByTestId('director-results-stale')).toBeVisible();
     expect(staleDownloads).toBe(0);
 
     await page.clock.runFor(250);
@@ -645,7 +580,6 @@ test.describe('Director result currentness @critical', () => {
     reply.resolve();
     await handled.promise;
 
-    await ensureInputsPanelIsVisible(page);
     await fillCurrencyInput(visibleInputByTestId(page, 'director-revenue-input'), 120000);
     await calculateAndView(page);
     await expect(profit(page, '£100,000')).toBeVisible();
@@ -703,13 +637,17 @@ test.describe('Director result currentness @critical', () => {
       .evaluate((html, attribute) => html.setAttribute(attribute, ''), faultAttribute);
     await editAmountAndMaybeDownload(page.getByTestId('director-revenue-input').first(), 120000);
     await expect(page.locator('html')).toHaveAttribute(faultAttribute, '');
-    if (!(await currentCalculateButton(page).isVisible())) await ensureInputsPanelIsVisible(page);
+
     await currentCalculateButton(page).click();
     await expect(page.locator('html')).not.toHaveAttribute(faultAttribute);
 
     await expectResultsWithheld(page);
-    const alert = page.getByRole('alert').filter({ hasText: 'Unable to calculate director pay' });
+    const alert = page
+      .getByTestId('director-calculation-error')
+      .filter({ hasText: 'Unable to calculate director pay' });
     await expect(alert).toContainText('Unable to calculate director pay');
+    await expect(alert).toBeFocused();
+    await expect(page.getByRole('region', { name: 'Check before you decide' })).toHaveCount(0);
     await expect(page.getByText('Controlled Director failure')).toHaveCount(0);
     await testInfo.attach('inline-calculation-failure', {
       body: await page.screenshot(),
@@ -763,20 +701,18 @@ test.describe('Director Intelligence critical @critical', () => {
     );
 
     await openDirectorGuide(page);
+    await openOptions(page, 'Income and payroll', 'Scenario options and existing pay');
     await selectEngland(page);
     await fillCurrencyInput(visibleInputByTestId(page, 'director-revenue-input'), 40000);
     await fillCurrencyInput(visibleInputByTestId(page, 'director-expenses-input'), 0);
-    await page
-      .getByRole('button', { name: 'Full Inputs', exact: true })
-      .filter({ visible: true })
-      .click();
+
     await fillCurrencyInput(
       page
         .getByRole('textbox', { name: 'Other Personal Income', exact: true })
         .filter({ visible: true }),
       100000,
     );
-    await page.getByRole('button', { name: 'Advanced Options' }).filter({ visible: true }).click();
+
     await fillCurrencyInput(
       page
         .getByRole('textbox', { name: 'Your Current Dividends', exact: true })
@@ -822,14 +758,12 @@ test.describe('Director Intelligence critical @critical', () => {
     );
 
     await openDirectorGuide(page);
+    await openOptions(page, 'Income and payroll', 'Scenario options and existing pay');
     await page.waitForLoadState('load');
     await selectEngland(page);
     await fillCurrencyInput(visibleInputByTestId(page, 'director-revenue-input'), 40000);
     await fillCurrencyInput(visibleInputByTestId(page, 'director-expenses-input'), 0);
-    await page
-      .getByRole('button', { name: 'Full Inputs', exact: true })
-      .filter({ visible: true })
-      .click();
+
     await fillCurrencyInput(
       page
         .getByRole('textbox', { name: 'Other Personal Income', exact: true })
@@ -840,7 +774,7 @@ test.describe('Director Intelligence critical @critical', () => {
       .getByRole('switch', { name: 'Other PAYE employment?' })
       .filter({ visible: true })
       .click();
-    await page.getByRole('button', { name: 'Advanced Options' }).filter({ visible: true }).click();
+
     await page
       .getByRole('checkbox', { name: 'Plan 2', exact: true })
       .filter({ visible: true })
@@ -877,7 +811,6 @@ test.describe('Director Intelligence critical @critical', () => {
         card.getByText('Take-Home', { exact: true }).locator('xpath=following-sibling::span'),
       ).toHaveText('£20,522');
     }
-    await page.getByRole('button', { name: 'Show learn panel' }).filter({ visible: true }).click();
     await expect(
       page.getByText(/all unearned income counts/).filter({ visible: true }),
     ).toBeVisible();
@@ -898,22 +831,25 @@ test.describe('Director Intelligence critical @critical', () => {
       route.fulfill({ contentType: 'application/javascript', body: '' }),
     );
     await openDirectorGuide(page);
+    await openOptions(
+      page,
+      'Income and payroll',
+      'Company adjustments',
+      'Scenario options and existing pay',
+    );
     await page.waitForLoadState('load');
     await selectEngland(page);
     // £12,570 salary + (£12,570 − £5,000) × 15% employer NI uses the entire budget.
     await fillCurrencyInput(visibleInputByTestId(page, 'director-revenue-input'), 13705.5);
     await fillCurrencyInput(visibleInputByTestId(page, 'director-expenses-input'), 0);
-    const fullInputs = page
-      .getByRole('button', { name: 'Full Inputs', exact: true })
-      .filter({ visible: true });
-    await fullInputs.click();
+
     await fillCurrencyInput(
       page
         .getByRole('textbox', { name: 'Other Personal Income', exact: true })
         .filter({ visible: true }),
       30000,
     );
-    await page.getByRole('button', { name: 'Advanced Options' }).filter({ visible: true }).click();
+
     await fillCurrencyInput(
       page.getByRole('textbox', { name: 'Minimum Salary', exact: true }).filter({ visible: true }),
       12570,
@@ -942,11 +878,10 @@ test.describe('Director Intelligence critical @critical', () => {
       contentType: 'image/png',
     });
 
-    await ensureInputsPanelIsVisible(page);
     const otherPAYE = page
       .getByRole('switch', { name: 'Other PAYE employment?' })
       .filter({ visible: true });
-    if (!(await otherPAYE.isVisible())) await fullInputs.click();
+
     await otherPAYE.click();
     await expect(otherPAYE).toBeChecked();
     await calculateAndView(page);
@@ -971,13 +906,6 @@ test.describe('Director Intelligence critical @critical', () => {
       body: await notes.screenshot(),
       contentType: 'image/png',
     });
-    const showLearn = await firstVisible(page.getByRole('button', { name: /show learn panel/i }));
-    if (showLearn) await showLearn.click();
-    await expect(
-      page
-        .getByText(/Jobs with unrelated employers normally have separate/)
-        .filter({ visible: true }),
-    ).toBeVisible();
     expect(diagnostics).toEqual([]);
   });
 
@@ -996,14 +924,11 @@ test.describe('Director Intelligence critical @critical', () => {
       route.fulfill({ contentType: 'application/javascript', body: '' }),
     );
     await openDirectorGuide(page);
+    await openOptions(page, 'Company adjustments');
     await selectEngland(page);
     await fillCurrencyInput(visibleInputByTestId(page, 'director-revenue-input'), 200000);
     await fillCurrencyInput(visibleInputByTestId(page, 'director-expenses-input'), 0);
-    await page
-      .getByRole('button', { name: 'Full Inputs', exact: true })
-      .filter({ visible: true })
-      .click();
-    await page.getByRole('button', { name: 'Advanced Options' }).filter({ visible: true }).click();
+
     await fillCurrencyInput(
       page.getByRole('textbox', { name: 'Minimum Salary', exact: true }).filter({ visible: true }),
       60000,
@@ -1011,7 +936,7 @@ test.describe('Director Intelligence critical @critical', () => {
     await calculateAndView(page);
 
     const salary = detailRowValue(page, 'Personal Take-Home', 'Gross salary');
-    const warning = page.getByRole('status').filter({ hasText: 'short of your minimum' });
+    const warning = page.getByText(/short of your minimum/);
     const strategies = page.getByRole('region', { name: 'Strategy comparison' });
     const displayed = strategies.getByRole('article').filter({
       has: page.getByText('Displayed Result', { exact: true }),
@@ -1039,7 +964,7 @@ test.describe('Director Intelligence critical @critical', () => {
     });
 
     // No EA or BIK. At £57,000 profit, (57,000 + 750) / 1.15 gives £50,217.39.
-    await ensureInputsPanelIsVisible(page);
+
     await fillCurrencyInput(visibleInputByTestId(page, 'director-revenue-input'), 57000);
     await calculateAndView(page);
     await expect(warning).toHaveText(
@@ -1061,14 +986,11 @@ test.describe('Director Intelligence critical @critical', () => {
     page,
   }) => {
     await openDirectorGuide(page);
+    await openOptions(page, 'Company adjustments', 'Scenario options and existing pay');
     await selectEngland(page);
     await fillCurrencyInput(visibleInputByTestId(page, 'director-revenue-input'), 80000);
     await fillCurrencyInput(visibleInputByTestId(page, 'director-expenses-input'), 0);
-    await page
-      .getByRole('button', { name: 'Full Inputs', exact: true })
-      .filter({ visible: true })
-      .click();
-    await page.getByRole('button', { name: 'Advanced Options' }).filter({ visible: true }).click();
+
     await fillCurrencyInput(
       page.getByRole('textbox', { name: 'Company Car BIK' }).filter({ visible: true }),
       10000,
@@ -1090,19 +1012,8 @@ test.describe('Director Intelligence critical @critical', () => {
         .locator('xpath=following-sibling::span[1]'),
     ).toHaveText('£1,500');
 
-    await ensureInputsPanelIsVisible(page);
     await fillCurrencyInput(visibleInputByTestId(page, 'director-revenue-input'), 1000);
-    const fullInputs = page
-      .getByRole('button', { name: 'Full Inputs', exact: true })
-      .filter({ visible: true });
-    if (
-      !(await page
-        .getByRole('textbox', { name: 'Your Current Salary' })
-        .filter({ visible: true })
-        .isVisible())
-    ) {
-      await fullInputs.click();
-    }
+
     await fillCurrencyInput(
       page.getByRole('textbox', { name: 'Your Current Salary' }).filter({ visible: true }),
       1000,
@@ -1116,9 +1027,7 @@ test.describe('Director Intelligence critical @critical', () => {
       .filter({ visible: true })
       .click();
     await calculateAndView(page);
-    const shortfall = page
-      .getByRole('status')
-      .filter({ hasText: 'Class 1A National Insurance bill' });
+    const shortfall = page.getByText(/Class 1A National Insurance bill/);
     await expect(shortfall).toContainText('£500.00. The full-year strategies have £0 available');
     await expect(
       detailRowValue(page, 'Company Allocation', 'Employer NI (incl. Class 1A)'),
@@ -1142,9 +1051,10 @@ test.describe('Director Intelligence critical @critical', () => {
     page,
   }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    await suppressWelcomeDialog(page);
+
     await page.goto('/tools/director-guide', { waitUntil: 'networkidle' });
-    await ensureInputsPanelIsVisible(page);
+    await openOptions(page, 'Amounts already taken');
+
     await selectEngland(page);
     const revenue = visibleInputByTestId(page, 'director-revenue-input');
     await replaceText(revenue, '21000');
@@ -1152,10 +1062,7 @@ test.describe('Director Intelligence critical @critical', () => {
     const expenses = visibleInputByTestId(page, 'director-expenses-input');
     await replaceText(expenses, '1000');
     await expenses.blur();
-    await page
-      .getByRole('button', { name: 'Full Inputs', exact: true })
-      .filter({ visible: true })
-      .click();
+
     await fillCurrencyInput(
       page.getByRole('textbox', { name: 'YTD Salary' }).filter({ visible: true }),
       12570.01,
@@ -1175,14 +1082,6 @@ test.describe('Director Intelligence critical @critical', () => {
       'Dividends already paid (£6,000.00) exceed this scenario’s full-year dividends (£5,098.54).',
     );
 
-    const openInputs = page.getByRole('button', { name: 'Open calculator inputs' });
-    if (await openInputs.isVisible()) {
-      await openInputs.click();
-      await page
-        .getByRole('button', { name: 'Full Inputs', exact: true })
-        .filter({ visible: true })
-        .click();
-    }
     await fillCurrencyInput(
       page.getByRole('textbox', { name: 'YTD Salary' }).filter({ visible: true }),
       12570,
@@ -1217,28 +1116,25 @@ test.describe('Director Intelligence critical @critical', () => {
     await calculateAndView(page);
 
     const email = page.getByRole('button', { name: 'Email My Results', exact: true });
-    const sidebarEmail = page.getByRole('button', { name: 'Email Results', exact: true }).first();
+
     const reason = page.getByRole('status', { name: 'Email availability' });
     const expectBlocked = async (message: RegExp, sent: number) => {
       await expect(email).toBeDisabled();
       await expect(reason).toHaveText(message);
       // Native disabled controls must not open the dialog, including programmatic clicks.
       await email.evaluate((el: HTMLButtonElement) => el.click());
-      if (await sidebarEmail.isVisible()) {
-        await expect(sidebarEmail).toBeDisabled();
-        await sidebarEmail.evaluate((el: HTMLButtonElement) => el.click());
-      }
+
       await expect(page.getByRole('dialog', { name: 'Email Your Results' })).toHaveCount(0);
       expect(requests).toHaveLength(sent);
     };
 
     await expect(email).toBeEnabled();
     // Same-value edits (including a trailing decimal point) must not leave email paused.
-    await ensureInputsPanelIsVisible(page);
+
     const revenue = visibleInputByTestId(page, 'director-revenue-input');
     await replaceText(revenue, '100000.');
     await revenue.blur();
-    await closeInputsPanelIfOpen(page);
+
     await expect(email).toBeEnabled();
     await email.click();
     const dialog = page.getByRole('dialog', { name: 'Email Your Results' });
@@ -1278,7 +1174,6 @@ test.describe('Director Intelligence critical @critical', () => {
       formatCurrency(reported.takeHome, 0),
     );
 
-    await ensureInputsPanelIsVisible(page);
     await fillCurrencyInput(visibleInputByTestId(page, 'director-revenue-input'), 500000);
     await fillCurrencyInput(visibleInputByTestId(page, 'director-expenses-input'), 0);
     await calculateAndView(page);
@@ -1326,17 +1221,11 @@ test.describe('Director Intelligence critical @critical', () => {
       await route.fulfill({ json: { success: true } });
     });
     await openDirectorGuide(page);
-    const sidebar = page.getByRole('navigation', { name: 'Sidebar navigation' });
-    if (await sidebar.isVisible()) {
-      await sidebar.getByRole('button', { name: 'Expand sidebar' }).click();
-      await expect(
-        sidebar.getByText('Calculate a current scenario before emailing results.'),
-      ).toBeVisible();
-      await sidebar.getByRole('button', { name: 'Collapse sidebar' }).click();
-    }
+
     await fillCurrencyInput(visibleInputByTestId(page, 'director-revenue-input'), 100000);
     await fillCurrencyInput(visibleInputByTestId(page, 'director-expenses-input'), 20000);
     await selectEngland(page);
+    await openOptions(page, 'Add standard reminders');
     await page
       .getByRole('textbox', { name: 'Company Accounting Period End' })
       .filter({ visible: true })
@@ -1344,7 +1233,7 @@ test.describe('Director Intelligence critical @critical', () => {
     await calculateAndView(page);
     const email = page.getByRole('button', { name: 'Email My Results' });
     await expect(email).toBeEnabled();
-    await ensureInputsPanelIsVisible(page);
+
     await page
       .getByRole('button', { name: 'Monthly', exact: true })
       .filter({ visible: true })
@@ -1359,29 +1248,26 @@ test.describe('Director Intelligence critical @critical', () => {
     );
     await calculateAndView(page);
     await expect(email).toBeDisabled();
-    await expect(page.getByRole('heading', { name: 'Monthly Draw Estimate' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Estimated draw this month' })).toBeVisible();
     await expect(page.getByRole('status', { name: 'Email availability' })).toHaveText(
       /cash-aware monthly draw/,
     );
     await email.evaluate((el: HTMLButtonElement) => el.click());
     expect(requests).toEqual([]);
-    const openInputs = page.getByRole('button', { name: /open calculator inputs/i });
-    if (await openInputs.isVisible()) await openInputs.click();
+
     await page
       .getByRole('button', { name: 'Annual', exact: true })
       .filter({ visible: true })
       .click();
     await calculateAndView(page);
     await expect(email).toBeEnabled();
-    await expect(page.getByRole('heading', { name: 'Monthly Draw Estimate' })).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'Estimated draw this month' })).toHaveCount(0);
   });
 
   test('Normal mode: calculates and can email results @critical', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    await suppressWelcomeDialog(page);
+
     await page.goto('/tools/director-guide', { waitUntil: 'domcontentloaded', timeout: 60000 });
-    await dismissWelcomeDialogIfPresent(page);
-    await ensureInputsPanelIsVisible(page);
 
     const revenueInput = visibleInputByTestId(page, 'director-revenue-input');
     const expensesInput = visibleInputByTestId(page, 'director-expenses-input');
@@ -1427,13 +1313,10 @@ test.describe('Director Intelligence critical @critical', () => {
 
   test('JGF-51: Survival explains the period loss and shows VAT guidance without a verdict @critical', async ({
     page,
-    isMobile,
   }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    await suppressWelcomeDialog(page);
+
     await page.goto('/tools/director-guide', { waitUntil: 'domcontentloaded', timeout: 60000 });
-    await dismissWelcomeDialogIfPresent(page);
-    await ensureInputsPanelIsVisible(page);
 
     const revenueInput = visibleInputByTestId(page, 'director-revenue-input');
     const expensesInput = visibleInputByTestId(page, 'director-expenses-input');
@@ -1459,19 +1342,12 @@ test.describe('Director Intelligence critical @critical', () => {
     await expect(survival).toContainText('Other work, voluntary contributions and NI credits');
     await expect(page.getByRole('heading', { name: 'Compare Strategies' })).toBeHidden();
 
-    await ensureInputsPanelIsVisible(page);
     await fillCurrencyInput(revenueInput, 90000);
     await fillCurrencyInput(expensesInput, 90000);
     await expect(survival).toHaveCount(0);
     await calculateAndView(page);
     await expect(survival).toBeVisible();
-    const openLearn = await firstVisible(page.getByRole('button', { name: 'Show learn panel' }));
-    if (openLearn) await openLearn.click();
-    const learn = isMobile
-      ? page.getByRole('dialog', { name: 'Learn' })
-      : page
-          .getByRole('complementary')
-          .filter({ has: page.getByRole('heading', { name: 'Assumptions' }) });
+    const learn = page.getByRole('region', { name: 'Check before you decide' });
     await expect(learn.getByRole('link', { name: /VAT registration rules/i })).toBeVisible();
     await expect(learn.getByText('VAT Registration Required')).toHaveCount(0);
     await expect(learn.getByText(/counted from when the expectation arose/i)).toBeVisible();
@@ -1480,10 +1356,8 @@ test.describe('Director Intelligence critical @critical', () => {
 
 async function openDirectorGuide(page: Page): Promise<void> {
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await suppressWelcomeDialog(page);
-  await page.goto('/tools/director-guide', { waitUntil: 'domcontentloaded', timeout: 60000 });
-  await dismissWelcomeDialogIfPresent(page);
-  await ensureInputsPanelIsVisible(page);
+
+  await page.goto('/tools/director-guide', { waitUntil: 'networkidle', timeout: 60000 });
 }
 
 async function replaceText(input: Locator, text: string): Promise<void> {
@@ -1542,22 +1416,11 @@ function detailRowValue(page: Page, cardTitle: string, rowLabel: string): Locato
 }
 
 test.describe('Director resolved monthly financials @critical', () => {
-  async function openPensionInputs(page: Page) {
-    await page
-      .getByRole('button', { name: 'Full Inputs', exact: true })
-      .filter({ visible: true })
-      .click();
-    const advanced = page
-      .getByRole('button', { name: 'Advanced Options' })
-      .filter({ visible: true });
-    if ((await advanced.getAttribute('aria-expanded')) === 'false') await advanced.click();
-  }
-
   test.beforeEach(async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    await suppressWelcomeDialog(page);
+
     await page.goto('/tools/director-guide', { waitUntil: 'networkidle' });
-    await ensureInputsPanelIsVisible(page);
+
     await selectEngland(page);
   });
 
@@ -1579,14 +1442,12 @@ test.describe('Director resolved monthly financials @critical', () => {
     await expect(company('Taxable profit')).toHaveText('£22,294.50');
     await expect(company('Estimated Corporation Tax')).toHaveText('£4,235.96');
 
-    const openInputs = page.getByRole('button', { name: 'Open calculator inputs' });
-    if (await openInputs.isVisible()) await openInputs.click();
     await selectDropdownOption(
       page,
       page.getByRole('combobox', { name: 'Contract Start Month' }).filter({ visible: true }),
       'October',
     );
-    await openPensionInputs(page);
+    await openOptions(page, 'Company adjustments');
     await fillCurrencyInput(amount('Employer Pension'), 3000);
     await calculateAndView(page);
 
@@ -1597,7 +1458,6 @@ test.describe('Director resolved monthly financials @critical', () => {
     await expect(company('Taxable profit')).toHaveText('£1,294.50');
     await expect(company('Estimated Corporation Tax')).toHaveText('£245.96');
 
-    if (await openInputs.isVisible()) await openInputs.click();
     await mode('Annual').click();
     await fillCurrencyInput(visibleInputByTestId(page, 'director-revenue-input'), 27000);
     await fillCurrencyInput(visibleInputByTestId(page, 'director-expenses-input'), 7000);
@@ -1606,15 +1466,13 @@ test.describe('Director resolved monthly financials @critical', () => {
     await expect(company('Business expenses')).toHaveText('-£7,000.00');
     await expect(company('Taxable profit')).toHaveText('£3,294.50');
 
-    if (await openInputs.isVisible()) await openInputs.click();
     await mode('Monthly').click();
     await calculateAndView(page);
     await expect(company('Revenue')).toHaveText('£24,000.00');
     await expect(company('Business expenses')).toHaveText('-£6,000.00');
     await expect(company('Taxable profit')).toHaveText('£1,294.50');
 
-    if (await openInputs.isVisible()) await openInputs.click();
-    await openPensionInputs(page);
+    await openOptions(page, 'Company adjustments');
     await page
       .getByRole('checkbox', { name: 'Already included in business expenses' })
       .filter({ visible: true })
@@ -1649,24 +1507,21 @@ test.describe('Director resolved monthly financials @critical', () => {
     // No trading loss: £6,708 salary plus (£6,708 - £5,000) × 15% employer NI.
     await expect(loss).toHaveText('£6,964');
 
-    const openInputs = page.getByRole('button', { name: 'Open calculator inputs' });
-    if (await openInputs.isVisible()) await openInputs.click();
     await fillCurrencyInput(expenses, 3000);
     await calculateAndView(page);
     // £1,000 monthly trading loss for 12 months plus the same illustrative payroll.
     await expect(loss).toHaveText('£18,964');
 
-    if (await openInputs.isVisible()) await openInputs.click();
-    await openPensionInputs(page);
+    await openOptions(page, 'Company adjustments');
     await fillCurrencyInput(
       page.getByRole('textbox', { name: 'Employer Pension' }).filter({ visible: true }),
       3000,
     );
     await calculateAndView(page);
     await expect(loss).toHaveText('£21,964');
+    await expect(page.getByRole('heading', { name: 'Estimated draw this month' })).toHaveCount(0);
 
-    if (await openInputs.isVisible()) await openInputs.click();
-    await openPensionInputs(page);
+    await openOptions(page, 'Company adjustments');
     await page
       .getByRole('checkbox', { name: 'Already included in business expenses' })
       .filter({ visible: true })
@@ -1709,6 +1564,7 @@ test('JGF-170 A: compares affordably funded low-profit recruiter strategies @cri
     page.getByRole('button', { name, exact: true }).filter({ visible: true });
   const amount = (name: string) =>
     page.getByRole('textbox', { name, exact: true }).filter({ visible: true });
+  await openOptions(page, 'Add standard reminders');
   const date = amount('Company Accounting Period End');
   await date.fill(recruiter.input.accountingPeriodEnd);
   await date.blur();
@@ -1718,8 +1574,7 @@ test('JGF-170 A: compares affordably funded low-profit recruiter strategies @cri
   await expect(strategies.getByRole('heading', { name: 'Your Setup' })).toBeVisible();
   await expect(strategies.getByText('Not set.', { exact: true })).toBeVisible();
 
-  await ensureInputsPanelIsVisible(page);
-  await button('Full Inputs').click();
+  await openOptions(page, 'Scenario options and existing pay');
   await fillCurrencyInput(amount('Your Current Salary'), recruiter.input.yourSetupSalary);
   await fillCurrencyInput(amount('Your Current Dividends'), recruiter.input.yourSetupDividends);
   await button('Apply').click();
@@ -1758,7 +1613,6 @@ test('JGF-170 A: compares affordably funded low-profit recruiter strategies @cri
     formatCurrency(recruiter.expected.allSalary.corporationTax),
   );
 
-  await ensureInputsPanelIsVisible(page);
   await selectDropdownOption(
     page,
     page.getByRole('combobox', { name: 'Strategy', exact: true }).filter({ visible: true }),
@@ -1790,11 +1644,14 @@ test('JGF-37 / JGF-170 C: uses only the submitted cash and reserves to cap the d
     page.getByRole('textbox', { name, exact: true }).filter({ visible: true });
   const commitments = amount('Additional committed cash');
   const bank = amount('Cash In Bank');
+  await openOptions(page, 'Scenario options and existing pay');
   const strategy = page
     .getByRole('combobox', { name: 'Strategy', exact: true })
     .filter({ visible: true });
-  const panel = page.getByRole('heading', { name: 'Monthly Draw Estimate' }).locator('..');
-  const draw = panel.getByText('Estimated draw this month', { exact: true }).locator('..');
+  const panel = page.getByRole('heading', { name: 'Estimated draw this month' }).locator('..');
+  const draw = panel
+    .getByRole('heading', { name: 'Estimated draw this month' })
+    .locator('xpath=following-sibling::p[1]');
   const poundsAndPence = new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP' });
   const currency = (value: number) =>
     (Number.isInteger(value) ? referenceWholePounds : poundsAndPence).format(value);
@@ -1806,13 +1663,13 @@ test('JGF-37 / JGF-170 C: uses only the submitted cash and reserves to cap the d
     await expect(panel).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Email My Results' })).toHaveCount(0);
     await expect(calendar).toHaveCount(0);
-    await expect(page.getByRole('status').filter({ hasText: message })).toBeVisible();
+    await expect(page.getByText(message, { exact: false })).toBeVisible();
   };
   const expectDraw = async (
     expected: (typeof contractor.cash)[keyof typeof contractor.cash]['expected'],
   ) => {
     const value = currency(expected.safeMonthlyDraw);
-    await expect(draw.getByText(value, { exact: true })).toBeVisible();
+    await expect(draw).toHaveText(value);
     await expect(
       page.getByRole('article', { name: `Estimated draw this month of ${value}`, exact: true }),
     ).toBeVisible();
@@ -1841,6 +1698,7 @@ test('JGF-37 / JGF-170 C: uses only the submitted cash and reserves to cap the d
     .getByRole('spinbutton', { name: 'Runway Target (months)' })
     .filter({ visible: true });
   await runway.fill(String(contractor.input.runwayMonths));
+  await openOptions(page, 'Add standard reminders');
   const date = amount('Company Accounting Period End');
   await date.fill(contractor.input.accountingPeriodEnd);
   await date.blur();
@@ -1863,7 +1721,7 @@ test('JGF-37 / JGF-170 C: uses only the submitted cash and reserves to cap the d
 
   await confirmation.check();
   await expect(calendar).toBeVisible();
-  await ensureInputsPanelIsVisible(page, bank);
+
   const staleDownloads = await editAmountAndMaybeDownload(
     commitments,
     payable.input.additionalCommittedCash,
@@ -1871,20 +1729,18 @@ test('JGF-37 / JGF-170 C: uses only the submitted cash and reserves to cap the d
   );
   expect(staleDownloads).toBe(0);
   await expect(bank).toHaveValue(currency(blank.input.cashInBank));
-  await closeInputsPanelIfOpen(page);
+
   await expectWithheld('Select Calculate in Your Numbers');
 
-  await ensureInputsPanelIsVisible(page, bank);
   await replaceText(commitments, '');
   await commitments.blur();
-  await closeInputsPanelIfOpen(page);
+
   await expectDraw(blank.expected);
   await expect(panel).toContainText('Additional commitments were left blank');
   await expect(confirmation).not.toBeChecked();
   await confirmation.check();
   await expect(calendar).toBeVisible();
 
-  await ensureInputsPanelIsVisible(page, bank);
   await fillCurrencyInput(commitments, payable.input.additionalCommittedCash);
   await calculateAndView(page);
   await expectDraw(payable.expected);
@@ -1892,53 +1748,49 @@ test('JGF-37 / JGF-170 C: uses only the submitted cash and reserves to cap the d
     `deducts ${currency(payable.input.additionalCommittedCash)} in additional commitments`,
   );
 
-  await ensureInputsPanelIsVisible(page, bank);
   await fillCurrencyInput(commitments, -1);
   await expect(commitments).toHaveAttribute('aria-invalid', 'true');
   await expect(commitments).toHaveAccessibleDescription(/Negative amounts are not supported/);
   await currentCalculateButton(page).click();
   await expect(
-    page.getByRole('alert').filter({ hasText: 'Check 1 field before calculating.' }),
+    page
+      .getByTestId('director-calculation-error')
+      .filter({ hasText: 'Check 1 field before calculating.' }),
   ).toBeVisible();
-  await closeInputsPanelIfOpen(page);
+
   await expectWithheld('Results are paused until every amount is valid');
 
-  await ensureInputsPanelIsVisible(page, bank);
   await fillCurrencyInput(commitments, payable.input.additionalCommittedCash);
-  await closeInputsPanelIfOpen(page);
+
   await expectDraw(payable.expected);
 
-  await ensureInputsPanelIsVisible(page, bank);
   await fillCurrencyInput(commitments, exhausted.input.additionalCommittedCash);
   await calculateAndView(page);
   await expectDraw(exhausted.expected);
 
-  await ensureInputsPanelIsVisible(page, bank);
   await fillCurrencyInput(commitments, bufferShort.input.additionalCommittedCash);
   await calculateAndView(page);
   await expectDraw(bufferShort.expected);
+  await expect(page.getByText('Cash Buffer Shortfall.', { exact: true })).toHaveCount(1);
 
-  await ensureInputsPanelIsVisible(page, bank);
   await fillCurrencyInput(commitments, explicitZero.input.additionalCommittedCash);
   await calculateAndView(page);
   await expectDraw(explicitZero.expected);
   await expect(panel.getByText(/Additional commitments were left blank/)).toHaveCount(0);
   await expect(panel).toContainText('deducts £0 in additional commitments');
 
-  await ensureInputsPanelIsVisible(page, bank);
   await replaceText(commitments, '');
   await commitments.blur();
   await calculateAndView(page);
   await expectDraw(blank.expected);
   await expect(panel).toContainText('Additional commitments were left blank');
 
-  await ensureInputsPanelIsVisible(page, bank);
   await fillCurrencyInput(bank, zeroBank.input.cashInBank);
   await calculateAndView(page);
   await expectDraw(zeroBank.expected);
 
   // Keep the legacy recruiter's useful proof that employer NI reduces the monthly buffer.
-  await ensureInputsPanelIsVisible(page, bank);
+
   await fillCurrencyInput(bank, withPayroll.input.cashInBank);
   await selectDropdownOption(page, strategy, 'Baseline Mix');
   await calculateAndView(page);
@@ -2013,6 +1865,7 @@ test.describe('Director Intelligence currency inputs @critical', () => {
     await openDirectorGuide(page);
     const revenueInput = visibleInputByTestId(page, 'director-revenue-input');
     const expensesInput = visibleInputByTestId(page, 'director-expenses-input');
+    await openOptions(page, 'Add standard reminders');
     const periodEnd = page
       .getByRole('textbox', { name: 'Company Accounting Period End' })
       .filter({ visible: true });
@@ -2022,9 +1875,6 @@ test.describe('Director Intelligence currency inputs @critical', () => {
     const emailCta = page.getByRole('button', { name: 'Email My Results', includeHidden: true });
     const recommendation = page.locator('[data-director-section="director-recommendation"]');
     const calendar = page.getByRole('button', { name: 'Download .ics', includeHidden: true });
-    const sidebarEmail = page
-      .getByRole('button', { name: 'Email Results', exact: true, includeHidden: true })
-      .first();
 
     await fillCurrencyInput(revenueInput, 100000);
     await fillCurrencyInput(expensesInput, 20000);
@@ -2036,29 +1886,28 @@ test.describe('Director Intelligence currency inputs @critical', () => {
       detailRowValue(page, 'Company Allocation', 'Profit after business expenses'),
     ).toHaveText('£80,000.00');
     await expect(emailCta).toBeEnabled();
-    await expect(sidebarEmail).toBeEnabled();
+
     await standardCompanyDatesConfirmation(page).check();
     await expect(calendar).toBeVisible();
 
-    await ensureInputsPanelIsVisible(page);
     await replaceText(revenueInput, '-500');
     await revenueInput.blur();
     await periodEnd.fill('2026-02-29');
     await replaceText(expensesInput, '');
     await expensesInput.blur();
-    await page.getByRole('button', { name: 'Add More Detail', exact: true }).click();
-    await page.getByRole('button', { name: 'Advanced Options' }).click();
+    await openOptions(page, 'Company adjustments');
     await replaceText(pension, '-300');
     await pension.blur();
-    await page.getByRole('button', { name: 'Advanced Options' }).click();
-    await page.getByRole('button', { name: 'Quick Start', exact: true }).click();
+    await page.locator('summary').filter({ hasText: 'Adjust figures and options' }).click();
     await expect(pension).toBeHidden();
-    const summary = page.getByRole('alert').filter({ hasText: 'before calculating' });
+    const summary = page
+      .getByTestId('director-calculation-error')
+      .filter({ hasText: 'before calculating' });
     await expect(summary).toHaveCount(0);
     await expect(page.getByTestId('director-results-paused')).toBeVisible();
     await expect(recommendation).toHaveCount(0);
     await expect(emailCta).toHaveCount(0);
-    await expect(sidebarEmail).toBeDisabled();
+
     await expect(calendar).toHaveCount(0);
 
     await currentCalculateButton(page).click();
@@ -2076,6 +1925,10 @@ test.describe('Director Intelligence currency inputs @critical', () => {
     await expect(revenueInput).toHaveAttribute('aria-invalid', 'true');
     await expect(revenueInput).toHaveAccessibleDescription(/Negative amounts are not supported/);
     await expect(expensesInput).toHaveValue('');
+    await page
+      .getByRole('button', { name: 'Company Accounting Period End', exact: true })
+      .press('Enter');
+    await expect(periodEnd).toBeFocused();
     await expect(periodEnd).toHaveValue('2026-02-29');
     await expect(periodEnd).toHaveAccessibleDescription(/Enter a valid date/);
     await checkPension.press('Enter');
@@ -2097,20 +1950,19 @@ test.describe('Director Intelligence currency inputs @critical', () => {
     await fillCurrencyInput(expensesInput, 20000);
     await periodEnd.fill('2026-12-31');
     await expect(summary).toHaveCount(0);
-    await closeInputsPanelIfOpen(page);
+
     await expect(recommendation).toBeVisible();
     await expect(
       detailRowValue(page, 'Company Allocation', 'Profit after business expenses'),
     ).toHaveText('£80,000.00');
     await expect(emailCta).toBeEnabled();
-    await expect(sidebarEmail).toBeEnabled();
+
     await expect(calendar).toHaveCount(0);
     await expect(standardCompanyDatesConfirmation(page)).not.toBeChecked();
     await standardCompanyDatesConfirmation(page).check();
     await expect(calendar).toBeVisible();
 
-    await ensureInputsPanelIsVisible(page);
-    await page.getByRole('button', { name: 'Full Inputs', exact: true }).click();
+    await openOptions(page, 'Add standard reminders', 'Scenario options and existing pay');
     await periodEnd.fill('2026-1');
     await fillCurrencyInput(page.getByRole('textbox', { name: 'Your Current Salary' }), 500);
     await expect(summary).toHaveCount(0);
@@ -2121,7 +1973,9 @@ test.describe('Director Intelligence currency inputs @critical', () => {
 
     await page.getByRole('button', { name: 'Monthly', exact: true }).click();
     await expect(
-      page.getByRole('alert').filter({ hasText: 'Please correct the highlighted amounts' }),
+      page
+        .getByTestId('director-calculation-error')
+        .filter({ hasText: 'Please correct the highlighted amounts' }),
     ).toHaveCount(0);
     await page.getByRole('button', { name: 'Annual', exact: true }).click();
     await fillCurrencyInput(revenueInput, 120000);
@@ -2135,12 +1989,11 @@ test.describe('Director Intelligence currency inputs @critical', () => {
       detailRowValue(page, 'Company Allocation', 'Profit after business expenses'),
     ).toHaveText('£95,000.00');
     await expect(emailCta).toBeEnabled();
-    await expect(sidebarEmail).toBeEnabled();
+
     await standardCompanyDatesConfirmation(page).check();
     await expect(calendar).toBeVisible();
 
-    await ensureInputsPanelIsVisible(page);
-    await page.getByRole('button', { name: 'Full Inputs', exact: true }).click();
+    await openOptions(page, 'Add standard reminders', 'Scenario options and existing pay');
     await fillCurrencyInput(page.getByRole('textbox', { name: 'Your Current Salary' }), 500);
     await replaceText(revenueInput, '-500');
     await revenueInput.blur();
@@ -2160,11 +2013,12 @@ test.describe('Director Intelligence currency inputs @critical', () => {
       .click();
     await expect(revenueInput).toHaveValue('');
     await expect(expensesInput).toHaveValue('');
+    await openOptions(page, 'Add standard reminders');
     await expect(periodEnd).toHaveValue('');
     await expect(summary).toHaveCount(0);
     await expect(recommendation).toHaveCount(0);
     await expect(emailCta).toHaveCount(0);
-    await expect(sidebarEmail).toBeDisabled();
+
     await expect(calendar).toHaveCount(0);
   });
 });
@@ -2195,7 +2049,6 @@ test.describe('Director input help @critical', () => {
     await calculateAndView(page);
     await expect(detailRowValue(page, 'Corporation Tax', 'Revenue')).toHaveText('£800.00');
 
-    await ensureInputsPanelIsVisible(page);
     await page
       .getByRole('button', { name: 'Monthly', exact: true })
       .filter({ visible: true })
@@ -2224,10 +2077,11 @@ test.describe('Director input help @critical', () => {
 
   test.use({ hasTouch: true });
 
-  test('help works in annual, full and monthly inputs, including the mobile drawer', async ({
+  test('help works in annual, full and monthly inputs, with the inline options', async ({
     page,
   }) => {
     await openDirectorGuide(page);
+    await openOptions(page, 'Company adjustments');
     const visibleButton = (name: string) =>
       page.getByRole('button', { name, exact: true }).filter({ visible: true });
     const help = visibleButton('Help for Business Expenses');
@@ -2236,10 +2090,6 @@ test.describe('Director input help @critical', () => {
     await help.tap();
     await expect(content).toBeVisible();
     await expect(content).toHaveAccessibleDescription(/Leave out your own salary/);
-    const drawer = page.getByRole('dialog', { name: 'Your Numbers' });
-    if (await drawer.isVisible()) {
-      await expect(drawer.getByTestId('tooltip-content-directorExpenses')).toBeVisible();
-    }
     await help.press('Escape');
     await expect(content).toHaveCount(0);
     await expect(help).toBeFocused();
@@ -2251,8 +2101,7 @@ test.describe('Director input help @critical', () => {
     await visibleInputByTestId(page, 'director-expenses-input').tap();
     await expect(content).toHaveCount(0);
     await expect(visibleInputByTestId(page, 'director-expenses-input')).toBeFocused();
-    await visibleButton('Full Inputs').click();
-    await visibleButton('Advanced Options').click();
+
     await visibleButton('Help for Employer Pension').tap();
     await expect(page.getByTestId('tooltip-content-directorPension')).toBeVisible();
     await page
@@ -2267,7 +2116,9 @@ test.describe('Director input help @critical', () => {
       page.getByRole('region', { name: 'Help for Monthly Business Expenses' }),
     ).toHaveAccessibleDescription(/Leave out your own salary/);
     await page.keyboard.press('Escape');
-    await expect(page.locator('aside [id$="-hint"]')).toHaveCount(0);
+    await expect(
+      page.getByRole('region', { name: 'Director calculator' }).locator('[id$="-hint"]'),
+    ).toHaveCount(0);
     await expect(page.getByText('Typical gross invoicing per month')).toHaveCount(0);
     await expect(page.getByText('Excluding modelled director salary and employer NI')).toHaveCount(
       0,
@@ -2280,10 +2131,17 @@ test.describe('Director input help @critical', () => {
     test.setTimeout(120000);
     await page.setViewportSize({ width: 375, height: 812 });
     await openDirectorGuide(page);
+    await openOptions(
+      page,
+      'Amounts already taken',
+      'Income and payroll',
+      'Company adjustments',
+      'Scenario options and existing pay',
+      'Add standard reminders',
+    );
     const visibleButton = (name: string) =>
       page.getByRole('button', { name, exact: true }).filter({ visible: true });
-    await visibleButton('Full Inputs').click();
-    await visibleButton('Advanced Options').click();
+
     await fillCurrencyInput(
       page
         .getByRole('textbox', { name: 'Employer Pension', exact: true })
@@ -2316,7 +2174,7 @@ test.describe('Director input help @critical', () => {
     const monthly = await checkVisibleInputHelp(page);
     expect(monthly).toContain('tooltip-trigger-directorRunwayMonths');
     expect(new Set([...annual, ...monthly]).size).toBe(25);
-    await expect(page.getByRole('dialog', { name: 'Your Numbers' })).toBeVisible();
+    await expect(page.getByRole('dialog', { name: 'Your Numbers' })).toHaveCount(0);
   });
 
   test('JGF-172: standard company dates require confirmation for the submitted period @critical', async ({
@@ -2340,10 +2198,11 @@ test.describe('Director input help @critical', () => {
     const expectedPersonalDate = '31 Jan 2028';
     await expect(personalDate).toHaveText(expectedPersonalDate);
 
+    await openOptions(page, 'Add standard reminders');
     const periodEnd = page
       .getByRole('textbox', { name: 'Company Accounting Period End' })
       .filter({ visible: true });
-    await ensureInputsPanelIsVisible(page);
+
     await periodEnd.fill('2026-12-31');
     await calculateAndView(page);
     const confirmation = standardCompanyDatesConfirmation(page);
@@ -2377,12 +2236,11 @@ test.describe('Director input help @critical', () => {
     await expect(downloadButton).toHaveCount(0);
     await confirmation.check();
 
-    await ensureInputsPanelIsVisible(page);
     await periodEnd.fill('2026-02-29');
     await expect(periodEnd).toHaveAccessibleDescription(/Enter a valid date/);
     await currentCalculateButton(page).click();
     const summary = page
-      .getByRole('alert')
+      .getByTestId('director-calculation-error')
       .filter({ hasText: 'Check 1 field before calculating.' });
     await expect(summary).toBeFocused();
     await expect(
@@ -2390,11 +2248,10 @@ test.describe('Director input help @critical', () => {
         .locator('..')
         .getByRole('button', { name: 'Company Accounting Period End', exact: true }),
     ).toBeVisible();
-    await closeInputsPanelIfOpen(page);
+
     await expect(keyDates).toHaveCount(0);
     await expect(downloadButton).toHaveCount(0);
 
-    await ensureInputsPanelIsVisible(page);
     await periodEnd.fill('2027-01-31');
     await expect(keyDates).toHaveCount(0);
     await calculateAndView(page);
@@ -2407,7 +2264,12 @@ test.describe('Director input help @critical', () => {
     page,
   }) => {
     await openDirectorGuide(page);
-    await closeInputsPanelIfOpen(page);
+
+    await page.getByRole('link', { name: 'Check my figures' }).click();
+    await expect(page).toHaveURL(/#director-records$/);
+    await expect(
+      page.locator('#director-records').getByRole('link', { name: 'Worked first year-end' }),
+    ).toHaveAttribute('href', '/blog/director-tax-deadlines-2025-26#first-year-end-example');
     await page.getByText('First, short or split accounts, or unsure which period to use?').click();
     await expect(
       page.getByRole('link', { name: 'Check your Corporation Tax periods' }),
@@ -2419,7 +2281,6 @@ test.describe('Director input help @critical', () => {
     const comparison = page.getByRole('region', { name: 'Strategy comparison' });
     await expect(comparison).toHaveCount(0);
 
-    await ensureInputsPanelIsVisible(page);
     await expect(
       page.getByText(/Use sales and business costs for the same full 12-month/).filter({
         visible: true,
@@ -2434,6 +2295,7 @@ test.describe('Director input help @critical', () => {
       firstAccounts.input.expenses,
     );
     await selectEngland(page);
+    await openOptions(page, 'Add standard reminders');
     await page
       .getByRole('textbox', { name: 'Company Accounting Period End' })
       .filter({ visible: true })
@@ -2452,21 +2314,16 @@ test.describe('Director input help @critical', () => {
 
   test('material Director estimate warnings appear with results', async ({ page }) => {
     await openDirectorGuide(page);
+    await openOptions(page, 'Income and payroll', 'Company adjustments');
     await fillCurrencyInput(visibleInputByTestId(page, 'director-revenue-input'), 100000);
     await fillCurrencyInput(visibleInputByTestId(page, 'director-expenses-input'), 20000);
     await selectEngland(page);
-    await page
-      .getByRole('button', { name: 'Full Inputs', exact: true })
-      .filter({ visible: true })
-      .click();
+
     await page
       .getByLabel('Other PAYE employment?', { exact: true })
       .filter({ visible: true })
       .check();
-    await page
-      .getByRole('button', { name: 'Advanced Options', exact: true })
-      .filter({ visible: true })
-      .click();
+
     await fillCurrencyInput(
       page
         .getByRole('textbox', { name: 'Employer Pension', exact: true })

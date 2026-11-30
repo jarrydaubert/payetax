@@ -1,15 +1,6 @@
-// src/components/molecules/DirectorGuide/dashboard/index.ts
-/**
- * Dashboard molecules for Director Intelligence
- *
- * 4-panel layout using the Ledger visual system.
- */
-
-export { DashboardLayout } from './DashboardLayout';
 export { DetailCards } from './DetailCards';
-export { EducationPanel } from './EducationPanel';
+export { DirectorWarnings } from './DirectorWarnings';
 export { InputsPanel } from './InputsPanel';
 export { RecommendationHero } from './RecommendationHero';
-export { SidebarNav } from './SidebarNav';
 export { SummaryCards } from './SummaryCards';
 export { SurvivalModePanel } from './SurvivalModePanel';

@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import { trackEvent } from '@/lib/analytics';
 import { useDirectorGuideStore } from '@/store/directorGuideStore';
-import { EducationPanel } from '../EducationPanel';
+import { DirectorWarnings } from '../DirectorWarnings';
 
 jest.mock('@/lib/analytics', () => ({ trackEvent: jest.fn() }));
 
@@ -11,7 +11,7 @@ function setDirectorGuideState(
   useDirectorGuideStore.setState(partial as never);
 }
 
-describe('EducationPanel warning analytics', () => {
+describe('DirectorWarnings warning analytics', () => {
   beforeEach(() => {
     jest.clearAllMocks();
 
@@ -39,7 +39,7 @@ describe('EducationPanel warning analytics', () => {
     store.calculate();
     jest.clearAllMocks();
 
-    render(<EducationPanel />);
+    render(<DirectorWarnings />);
 
     expect(screen.getByRole('link', { name: /VAT registration rules/i })).toBeVisible();
     expect(trackEvent).not.toHaveBeenCalled();

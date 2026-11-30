@@ -1,7 +1,6 @@
 // src/components/templates/Layout.tsx
 'use client';
 
-import { usePathname } from 'next/navigation';
 import type React from 'react';
 import { Suspense } from 'react';
 import Footer from '@/components/molecules/Footer';
@@ -14,28 +13,7 @@ interface LayoutProps {
   children: React.ReactNode;
 }
 
-/** Routes that should be full-screen without header/footer */
-const FULL_SCREEN_ROUTES = ['/tools/director-guide'];
-
 export function Layout({ appVersion, children }: LayoutProps): React.ReactElement {
-  const pathname = usePathname();
-  const isFullScreen = FULL_SCREEN_ROUTES.some((route) => pathname?.startsWith(route));
-
-  // Full-screen mode: no header, footer, or background elements
-  if (isFullScreen) {
-    return (
-      <div className='relative min-h-screen'>
-        <a href='#main-content' className='skip-link'>
-          Skip to main content
-        </a>
-        {/* biome-ignore lint/correctness/useUniqueElementIds: Static ID required for skip-link accessibility */}
-        <main id='main-content' className='h-screen'>
-          {children}
-        </main>
-      </div>
-    );
-  }
-
   return (
     <div className='relative flex min-h-screen flex-col bg-background'>
       <div
@@ -57,7 +35,7 @@ export function Layout({ appVersion, children }: LayoutProps): React.ReactElemen
 
       {/* Main content with proper spacing for fixed navbar */}
       {/* biome-ignore lint/correctness/useUniqueElementIds: Static ID required for skip-link accessibility */}
-      <main id='main-content' className='relative flex-1' aria-label='Main Content'>
+      <main id='main-content' tabIndex={-1} className='relative flex-1' aria-label='Main Content'>
         {children}
       </main>
 

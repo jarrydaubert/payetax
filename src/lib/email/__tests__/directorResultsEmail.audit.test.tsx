@@ -1,5 +1,4 @@
 import { render, renderHook } from '@testing-library/react';
-import type { ReactNode } from 'react';
 import { useActiveDirectorScenario } from '@/components/molecules/DirectorGuide/calculator/useActiveDirectorScenario';
 import { useDirectorEmailUnavailableReason } from '@/components/molecules/DirectorGuide/useDirectorEmailUnavailableReason';
 import { DirectorDashboard } from '@/components/organisms/DirectorGuide/DirectorDashboard';
@@ -34,12 +33,10 @@ jest.mock('@/components/molecules/DirectorGuide/calculator', () => ({
   TaxPots: () => null,
 }));
 jest.mock('@/components/molecules/DirectorGuide/dashboard', () => ({
-  DashboardLayout: ({ main }: { main: ReactNode }) => <>{main}</>,
   DetailCards: () => null,
-  EducationPanel: () => null,
+  DirectorWarnings: () => null,
   InputsPanel: () => null,
   RecommendationHero: () => null,
-  SidebarNav: () => null,
   SummaryCards: () => null,
   SurvivalModePanel: () => null,
 }));

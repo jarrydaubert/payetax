@@ -296,6 +296,10 @@
 }
 
 /* Focus States */
+html:has(#director-calculator) {
+  scroll-padding-block: calc(var(--navbar-height) + 1rem) 0.5rem;
+}
+
 @media (min-width: 80rem) {
   html:has(.paye-calculator:focus-within) {
     scroll-padding-block: calc(var(--navbar-height) + 1rem) 0.5rem;

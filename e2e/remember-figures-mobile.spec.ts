@@ -20,15 +20,10 @@ const superseded = (page: Page) =>
 
 async function open(page: Page, route: string) {
   await page.goto(route, { waitUntil: 'networkidle' });
-  if (route !== '/') await expect(controls(page)).toHaveCount(0);
-  if (route !== '/') await openDirectorInputs(page);
+
   await expect(controls(page)).toHaveCount(1);
   await expect(checkbox(page)).toBeEnabled();
   await expect(checkbox(page)).not.toBeChecked();
-}
-
-async function openDirectorInputs(page: Page) {
-  await page.getByRole('button', { name: 'Open calculator inputs' }).tap();
 }
 
 function preference(page: Page) {
@@ -63,7 +58,7 @@ async function holdLock(page: Page) {
 
 function figureInput(page: Page, calculator: 'PAYE' | 'Director') {
   if (calculator === 'PAYE') return page.getByTestId('salary-input');
-  return page.getByRole('dialog', { name: 'Your Numbers' }).getByTestId('director-revenue-input');
+  return page.getByTestId('director-revenue-input');
 }
 
 test.beforeEach(async ({ context }) => {
@@ -213,7 +208,7 @@ for (const [calculator, route, restoredValue] of [
         const expectedValue = action === 'restore' ? legacyValue : emptyValue;
         await expect(figureInput(page, calculator)).toHaveValue(expectedValue);
         await page.reload({ waitUntil: 'networkidle' });
-        if (calculator === 'Director') await openDirectorInputs(page);
+
         await expect(remember).toBeEnabled();
         await expect(remember).toBeChecked({ checked: action === 'restore' });
         await expect(restore).toHaveCount(0);
@@ -238,13 +233,6 @@ for (const [calculator, route, restoredValue] of [
         await expect(checkbox(page)).toBeDisabled();
         await expect(checkbox(page)).not.toBeChecked();
         expect(await queuedRequests(page)).toBe(queuedBeforeTap + 1);
-        if (calculator === 'Director') {
-          await page.getByRole('button', { name: 'Close your numbers panel' }).tap();
-          await expect(page.getByRole('button', { name: 'Open calculator inputs' })).toBeFocused();
-          await openDirectorInputs(page);
-          await expect(pending(page)).toBeVisible();
-          await expect(checkbox(page)).toBeDisabled();
-        }
         // Deliver a second touch even though the checkbox is marked aria-disabled.
         await controls(page).locator('label').tap({ force: true });
         await expect(pending(page)).toBeVisible();
@@ -272,7 +260,7 @@ for (const [calculator, route, restoredValue] of [
         .toBe(42001.23);
 
       await page.reload();
-      if (calculator === 'Director') await openDirectorInputs(page);
+
       await expect(checkbox(page)).toBeChecked();
       await expect(figureInput(page, calculator)).toHaveValue(restoredValue);
       const cookieConsent = await page.evaluate(() => localStorage.getItem('cookie-consent'));
@@ -346,12 +334,6 @@ for (const [calculator, route, restoredValue] of [
         await expect(checkbox(page)).toBeEnabled();
         await expect(checkbox(page)).not.toBeChecked();
         expect(await preference(page)).toBeNull();
-        if (calculator === 'Director') {
-          await page.getByRole('button', { name: 'Close your numbers panel' }).tap();
-          await expect(
-            page.getByRole('alert').filter({ hasText: 'cannot save figures reliably' }),
-          ).toBeVisible();
-        }
       });
     }
   });

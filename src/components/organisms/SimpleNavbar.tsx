@@ -75,11 +75,6 @@ const SimpleNavbar: React.FC<SimpleNavbarProps> = ({ className }) => {
 
   return (
     <>
-      {/* Skip to main content */}
-      <a href='#main-content' className='skip-link'>
-        Skip to content
-      </a>
-
       <nav
         className={cn(
           'navbar-shell nav-safe-top fixed right-0 left-0 z-50',

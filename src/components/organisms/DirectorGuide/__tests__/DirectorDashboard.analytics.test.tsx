@@ -1,5 +1,4 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import type { ReactNode } from 'react';
 import { trackCalculationRun } from '@/lib/directorGuideAnalytics';
 import { useDirectorGuideStore } from '@/store/directorGuideStore';
 import { DirectorDashboard } from '../DirectorDashboard';
@@ -31,33 +30,14 @@ jest.mock('@/components/molecules/DirectorGuide/calculator', () => ({
 }));
 
 jest.mock('@/components/molecules/DirectorGuide/dashboard', () => ({
-  DashboardLayout: ({
-    sidebar,
-    inputs,
-    main,
-    education,
-  }: {
-    sidebar: ReactNode;
-    inputs: ReactNode;
-    main: ReactNode;
-    education: ReactNode;
-  }) => (
-    <div>
-      {sidebar}
-      {inputs}
-      {main}
-      {education}
-    </div>
-  ),
   DetailCards: () => null,
-  EducationPanel: () => null,
+  DirectorWarnings: () => null,
   InputsPanel: ({ onCalculate }: { onCalculate: () => void }) => (
     <button type='button' onClick={onCalculate}>
       Calculate
     </button>
   ),
   RecommendationHero: () => null,
-  SidebarNav: () => null,
   SummaryCards: () => null,
   SurvivalModePanel: () => null,
 }));

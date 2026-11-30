@@ -1,17 +1,6 @@
-// src/components/organisms/DirectorGuide/DirectorDashboard.tsx
-/**
- * Director Dashboard - Main orchestrator component
- *
- * 4-panel layout matching the original mockup:
- * - Sidebar nav (60px)
- * - Inputs panel (280px)
- * - Main content: Summary Cards → Slider → Detail Cards
- * - Education panel (320px)
- */
 'use client';
 
-import { Calculator, Mail } from 'lucide-react';
-import Link from 'next/link';
+import { ArrowDown, Mail } from 'lucide-react';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import {
   KeyDates,
@@ -21,12 +10,10 @@ import {
 } from '@/components/molecules/DirectorGuide/calculator';
 import { useActiveDirectorScenario } from '@/components/molecules/DirectorGuide/calculator/useActiveDirectorScenario';
 import {
-  DashboardLayout,
   DetailCards,
-  EducationPanel,
+  DirectorWarnings,
   InputsPanel,
   RecommendationHero,
-  SidebarNav,
   SummaryCards,
   SurvivalModePanel,
 } from '@/components/molecules/DirectorGuide/dashboard';
@@ -51,11 +38,11 @@ import {
   trackResultsShown,
 } from '@/lib/directorGuideAnalytics';
 import { useFigureStorage } from '@/lib/figureStorage';
-import { safeGetItem, safeSetItem } from '@/lib/safeStorage';
 import { calculateSafeMonthlyDraw } from '@/lib/tax';
 import { cn, formatCurrency } from '@/lib/utils';
 import type { DirectorEmailInput } from '@/lib/validation/emailValidation';
 import {
+  type DirectorGuideMode,
   hasCurrentDirectorResults,
   useDirectorError,
   useDirectorGuideActions,
@@ -66,20 +53,16 @@ import {
   useSubmittedDirectorForm,
 } from '@/store/directorGuideStore';
 
-export const DIRECTOR_EDUCATION_COLLAPSED_STORAGE_KEY = 'director-guide-education-collapsed:v1';
+const shortcutClass =
+  'flex min-h-11 items-center gap-2 py-2 text-left text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring';
 
 export function DirectorDashboard() {
   const emailUnavailableId = useId();
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(true); // Icon menu collapsed by default
-  const [inputsCollapsed, setInputsCollapsed] = useState(false); // Inputs panel expanded
-  const [educationCollapsed, setEducationCollapsed] = useState(true); // Start collapsed to prioritize calculator workspace
-  const [hasLoadedEducationPreference, setHasLoadedEducationPreference] = useState(false);
-  const [mobileInputsOpen, setMobileInputsOpen] = useState(false);
-  const [reviewLegacyIn, setReviewLegacyIn] = useState<'desktop' | 'mobile' | null>(null);
-  const [mobileEducationOpen, setMobileEducationOpen] = useState(false);
-  const [emailDialogOpen, setEmailDialogOpen] = useState(false);
-
+  const inputsHeading = useRef<HTMLHeadingElement>(null);
+  const storageControls = useRef<HTMLDivElement>(null);
   const hasLegacyFigures = useFigureStorage((state) => state.legacy);
+  const resultsHeading = useRef<HTMLHeadingElement>(null);
+  const [emailDialogOpen, setEmailDialogOpen] = useState(false);
   const formData = useSubmittedDirectorForm();
   const comparison = useStrategyComparison();
   const monthlyModeOutput = useMonthlyModeOutput();
@@ -87,7 +70,7 @@ export function DirectorDashboard() {
   const hasInputErrors = useHasDirectorInputErrors();
   const calculationError = useDirectorError();
   const hasPreviousSubmission = useDirectorGuideStore((state) => state.strategyComparison !== null);
-  const { calculate, reset } = useDirectorGuideActions();
+  const { calculate, reset, setMode } = useDirectorGuideActions();
   const monthlyDraw =
     formData?.mode === 'monthly' && monthlyModeOutput && financials
       ? calculateSafeMonthlyDraw({
@@ -153,25 +136,22 @@ export function DirectorDashboard() {
     }
   }, []);
 
-  // Restore persisted learn-panel preference once per session.
-  useEffect(() => {
-    const persisted = safeGetItem(DIRECTOR_EDUCATION_COLLAPSED_STORAGE_KEY);
-    if (persisted === 'true' || persisted === 'false') {
-      setEducationCollapsed(persisted === 'true');
-    }
-    setHasLoadedEducationPreference(true);
-  }, []);
-
-  // Persist learn-panel preference after initial load.
-  useEffect(() => {
-    if (!hasLoadedEducationPreference) return;
-    safeSetItem(DIRECTOR_EDUCATION_COLLAPSED_STORAGE_KEY, String(educationCollapsed));
-  }, [educationCollapsed, hasLoadedEducationPreference]);
-
   const handleCalculate = useCallback(() => {
     trackCalculationRun();
     calculate();
+    if (hasCurrentDirectorResults(useDirectorGuideStore.getState())) {
+      requestAnimationFrame(() => {
+        resultsHeading.current?.focus({ preventScroll: true });
+        resultsHeading.current?.scrollIntoView({ block: 'start' });
+      });
+    }
   }, [calculate]);
+
+  const openCalculator = (mode: DirectorGuideMode) => {
+    setMode(mode);
+    inputsHeading.current?.focus({ preventScroll: true });
+    inputsHeading.current?.scrollIntoView({ block: 'start' });
+  };
 
   // Track results shown (once per session, when comparison first becomes available)
   useEffect(() => {
@@ -206,441 +186,313 @@ export function DirectorDashboard() {
 
   return (
     <TooltipProvider>
-      <DashboardLayout
-        sidebar={
-          <SidebarNav
-            collapsed={sidebarCollapsed}
-            onToggle={() => setSidebarCollapsed((prev) => !prev)}
-            onEmailResults={canEmail ? openEmailDialog : undefined}
-            emailUnavailableReason={emailUnavailableReason}
-            onReset={handleReset}
-            dashboardVariant={hasComparison ? (isSurvivalMode ? 'survival' : 'normal') : undefined}
-          />
-        }
-        inputs={
-          <InputsPanel
-            onReset={handleReset}
-            onCalculate={handleCalculate}
-            className='h-auto flex-1 pb-3'
-          />
-        }
-        inputActions={
-          <div className='px-5 pb-6'>
+      <div className='mx-auto w-full max-w-5xl px-4 pt-4 sm:px-8 sm:pt-10'>
+        <header className='mb-4 sm:mb-7'>
+          <h1 className='font-display text-3xl leading-none font-semibold tracking-tight text-foreground sm:text-5xl'>
+            Director Intelligence
+          </h1>
+          <p className='mt-2 text-sm text-muted-foreground sm:text-base'>
+            Compare director pay and plan company cash.
+          </p>
+        </header>
+        <nav
+          aria-label='Director decisions'
+          className='mb-4 grid grid-cols-2 gap-x-3 border-y border-border sm:mb-8 sm:grid-cols-4 sm:gap-x-5'
+        >
+          <button type='button' className={shortcutClass} onClick={() => openCalculator('annual')}>
+            Compare my pay <ArrowDown aria-hidden='true' className='size-3.5 shrink-0' />
+          </button>
+          <button type='button' className={shortcutClass} onClick={() => openCalculator('monthly')}>
+            Plan company cash <ArrowDown aria-hidden='true' className='size-3.5 shrink-0' />
+          </button>
+          <a className={shortcutClass} href='#director-deadlines'>
+            Tax and deadlines <ArrowDown aria-hidden='true' className='size-3.5 shrink-0' />
+          </a>
+          <a className={shortcutClass} href='#director-records'>
+            Check my figures <ArrowDown aria-hidden='true' className='size-3.5 shrink-0' />
+          </a>
+        </nav>
+        {/* biome-ignore lint/correctness/useUniqueElementIds: Stable target for editing and guidance links. */}
+        <section
+          id='director-calculator'
+          tabIndex={-1}
+          className='rounded-sm border border-border bg-card px-3 py-4 sm:p-6'
+          aria-label='Director calculator'
+        >
+          <h2
+            ref={inputsHeading}
+            tabIndex={-1}
+            className='mb-2 text-xl leading-tight font-semibold sm:text-2xl'
+          >
+            Your numbers
+          </h2>
+          <FigureStorageAlert className='mb-3' />
+          {hasLegacyFigures && (
+            <Button
+              type='button'
+              variant='outline'
+              size='touch'
+              className='mb-3'
+              onClick={() =>
+                storageControls.current
+                  ?.querySelector<HTMLElement>(LEGACY_RESTORE_SELECTOR)
+                  ?.focus()
+              }
+            >
+              Review saved figures
+            </Button>
+          )}
+          <InputsPanel onReset={handleReset} onCalculate={handleCalculate} />
+          <div ref={storageControls} className='mt-4'>
             <FigureStorageControls />
           </div>
-        }
-        main={
-          <main className='p-6' data-testid='director-dashboard-main'>
-            {/* Header */}
-            <div className={inputsCollapsed ? 'mb-6 pl-12' : 'mb-6'}>
-              <h1 className='font-display text-3xl leading-tight font-semibold text-foreground'>
-                Director Pay <span className='text-primary'>Dashboard</span>
-              </h1>
-              <nav
-                aria-label='Director Intelligence navigation links'
-                className='mt-2 flex flex-wrap items-center gap-3 text-sm text-muted-foreground'
-              >
-                <Link href='/' className='hover:text-foreground'>
-                  PAYE Calculator
-                </Link>
-                <span aria-hidden='true'>|</span>
-                <Link href='/tools' className='hover:text-foreground'>
-                  All Tools
-                </Link>
-                <span aria-hidden='true'>|</span>
-                <Link href='/blog' className='hover:text-foreground'>
-                  Tax Guides
-                </Link>
-              </nav>
-              <details className='mt-4 max-w-prose text-sm text-muted-foreground'>
-                <summary className='w-fit cursor-pointer font-medium text-foreground underline underline-offset-4'>
-                  First, short or split accounts, or unsure which period to use?
-                </summary>
-                <ol className='mt-3 list-decimal space-y-2 pl-5'>
-                  <li>
-                    Check the start and end of each period in your HMRC business tax account.
-                    Compare these with your company accounts. One set of accounts can cover two
-                    Corporation Tax periods.{' '}
-                    <a
-                      className='underline'
-                      href='https://www.gov.uk/corporation-tax-accounting-period'
-                    >
-                      Check your Corporation Tax periods
-                    </a>
-                  </li>
-                  <li>
-                    Check the Companies House accounts deadline separately from the HMRC return and
-                    payment deadlines. For split periods, check the payment reference for each
-                    period.{' '}
-                    <a
-                      className='underline'
-                      href='https://www.gov.uk/first-company-accounts-and-return'
-                    >
-                      Check first accounts and returns
-                    </a>
-                  </li>
-                  <li>
-                    To check what is still owed, compare the tax computation and the balance for
-                    each HMRC period. Match bank payments and check which period HMRC applied each
-                    payment or credit to.{' '}
-                    <a
-                      className='underline'
-                      href='https://www.gov.uk/pay-corporation-tax/check-your-payment-has-been-received'
-                    >
-                      Check if HMRC received a payment
-                    </a>
-                  </li>
-                </ol>
-              </details>
-            </div>
-            {hasLegacyFigures && (
-              <div className='mb-4 space-y-2'>
-                <p className='text-sm font-medium'>
-                  Previously saved figures are waiting. Choose Restore or Clear below Reset in Your
-                  Numbers.
-                </p>
-                <Button
-                  type='button'
-                  variant='outline'
-                  size='touch'
-                  className='lg:hidden'
-                  onClick={() => {
-                    setReviewLegacyIn('mobile');
-                    setMobileInputsOpen(true);
-                  }}
-                >
-                  Review saved figures
-                </Button>
-                {inputsCollapsed && (
-                  <Button
-                    type='button'
-                    variant='outline'
-                    size='touch'
-                    className='hidden lg:inline-flex'
-                    onClick={() => {
-                      setReviewLegacyIn('desktop');
-                      setInputsCollapsed(false);
-                    }}
-                  >
-                    Review saved figures
-                  </Button>
-                )}
-              </div>
-            )}
-            {!mobileInputsOpen && (
-              <FigureStorageAlert className={cn('mb-4', !inputsCollapsed && 'lg:hidden')} />
-            )}
+        </section>
 
-            {/* Results */}
+        <section aria-label='Director results' className='mt-7 sm:mt-10'>
+          {(hasInputErrors || (!hasComparison && (calculationError || hasPreviousSubmission))) && (
             <p
-              role='status'
-              data-testid={hasInputErrors && !hasComparison ? 'director-results-paused' : undefined}
-              className={cn(
-                hasInputErrors
-                  ? 'mb-4 rounded-sm border border-warning/40 bg-card p-4 text-sm text-foreground'
-                  : 'mb-3 text-sm text-muted-foreground',
-              )}
+              data-testid={hasInputErrors ? 'director-results-paused' : 'director-results-stale'}
+              className='rounded-sm border border-warning/40 bg-card p-4 text-sm text-foreground'
             >
               {hasInputErrors
                 ? 'Results are paused until every amount is valid. Check the amounts in Your Numbers.'
-                : hasComparison
-                  ? 'Results are up to date.'
-                  : calculationError || hasPreviousSubmission
-                    ? 'Select Calculate in Your Numbers to see current results.'
-                    : ''}
+                : 'Select Calculate in Your Numbers to see current results.'}
             </p>
-            {hasComparison && formData ? (
-              <div className='space-y-6'>
-                <p className='text-sm text-muted-foreground'>
-                  {formData.mode === 'monthly'
-                    ? DIRECTOR_MONTHLY_COMPANY_BASIS
-                    : DIRECTOR_ANNUAL_COMPANY_BASIS}{' '}
-                  {DIRECTOR_CURRENT_PERSONAL_TAX_BASIS}
-                </p>
-                {(formData.includesVat ||
-                  formData.hasOtherPAYEEmployment ||
-                  formData.pensionContribution > 0) && (
-                  <section
-                    aria-label='About this estimate'
-                    className='space-y-2 rounded-sm border border-border bg-card p-4 text-sm text-muted-foreground'
-                    data-testid='director-estimate-notes'
-                  >
-                    {formData.includesVat && (
-                      <p>
-                        An earlier entry was marked as including VAT. Check that the sales figure
-                        for this estimate excludes any VAT you charged.
-                      </p>
-                    )}
-                    {formData.hasOtherPAYEEmployment && (
-                      <p>
-                        This estimate applies the annual director National Insurance thresholds to
-                        pay from this company. It assumes your other job has a separate National
-                        Insurance calculation. Ask your payroll provider if your earnings must be
-                        combined, for example if the employers carry on business in association.
-                        HMRC may refund contributions paid above the annual maximum across jobs.
-                      </p>
-                    )}
-                    {formData.pensionContribution > 0 && (
-                      <p>
-                        Company pension contributions count towards your annual allowance across all
-                        your pensions. Going over your available allowance may mean a personal tax
-                        charge, which is not included in this estimate. Unused allowance from the
-                        previous three tax years may help; high income or some pension withdrawals
-                        can reduce your allowance.
-                      </p>
-                    )}
-                  </section>
-                )}
-                {companyShortfall > 0 && (
-                  <p
-                    role='status'
-                    className='rounded-sm border border-warning/40 bg-card p-4 text-sm'
-                  >
-                    Available company profit falls short of the Class 1A National Insurance bill by{' '}
-                    {formatCurrency(companyShortfall)}. The full-year strategies have £0 available
-                    for salary or dividends.
-                  </p>
-                )}
-                {mix && (mix.minimumSalaryShortfall ?? 0) > 0 && (
-                  <p
-                    role='status'
-                    className='rounded-sm border border-warning/40 bg-card p-4 text-sm'
-                  >
-                    The highest affordable salary is {formatCurrency(mix.salary)}, which falls{' '}
-                    {formatCurrency(mix.minimumSalaryShortfall ?? 0)} short of your minimum.
-                  </p>
-                )}
-                {isSurvivalMode ? (
-                  <>
-                    <section data-director-section='director-survival' aria-label='Survival plan'>
-                      <SurvivalModePanel />
-                    </section>
-                    <section data-director-section='director-key-dates' aria-label='Key dates'>
-                      <KeyDates />
-                    </section>
-                  </>
-                ) : (
-                  <>
-                    {activeScenario && monthlyDraw && (
-                      <section className='rounded-sm border border-success/30 bg-card p-4'>
-                        <h3 className='text-sm font-semibold tracking-wider text-success uppercase'>
-                          Monthly Draw Estimate
-                        </h3>
-                        <div className='mt-2 grid gap-3 md:grid-cols-3'>
-                          <div>
-                            <div className='text-xs text-muted-foreground'>
-                              Estimated draw this month
-                            </div>
-                            <div className='font-mono font-semibold text-foreground'>
-                              {formatCurrencyInputValue(monthlyDraw.safeMonthlyDraw)}
-                            </div>
-                          </div>
-                          <div>
-                            <div className='text-xs text-muted-foreground'>Required buffer</div>
-                            <div className='font-mono font-semibold text-foreground'>
-                              {formatCurrencyInputValue(monthlyDraw.requiredBuffer)}
-                            </div>
-                          </div>
-                          <div>
-                            <div className='text-xs text-muted-foreground'>Buffer status</div>
-                            <div
-                              className={cn(
-                                'font-medium',
-                                monthlyDraw.hasBufferShortfall ? 'text-warning' : 'text-success',
-                              )}
-                            >
-                              {monthlyDraw.hasBufferShortfall
-                                ? `Shortfall ${formatCurrencyInputValue(monthlyDraw.shortfall)}`
-                                : 'On track'}
-                            </div>
-                          </div>
-                        </div>
-                        {monthlyDraw.spendingShortfall > 0 && (
-                          <p className='mt-2 text-sm text-foreground'>
-                            {formatCurrencyInputValue(monthlyDraw.spendingShortfall)}/mo below your
-                            spending target
-                          </p>
-                        )}
-                        <p className='mt-2 text-xs text-muted-foreground'>
-                          This estimate covers this month only. It uses bank cash after the buffer
-                          and the Corporation Tax and employer NI reserve for the full projection
-                          period. Projected monthly take-home caps the draw.{' '}
-                          {formData.additionalCommittedCash === undefined
-                            ? 'Additional commitments were left blank, so they are excluded.'
-                            : `The estimate deducts ${formatCurrencyInputValue(formData.additionalCommittedCash)} in additional commitments.`}
-                          {isProfitWhatIfActive &&
-                            ' Take-home and tax reserves use the simulated profit. The buffer uses your submitted monthly running costs.'}
-                        </p>
-                      </section>
-                    )}
-
-                    <div data-director-section='director-recommendation'>
-                      <RecommendationHero />
-                    </div>
-
-                    <section data-director-section='director-summary' aria-label='Summary cards'>
-                      <SummaryCards
-                        monthlyDraw={activeScenario ? monthlyDraw?.safeMonthlyDraw : undefined}
-                      />
-                    </section>
-
-                    <section
-                      data-director-section='director-strategy'
-                      aria-label='Strategy comparison'
-                    >
-                      <StrategyComparisonTable />
-                    </section>
-
-                    <section
-                      data-director-section='director-details'
-                      aria-label='Detailed breakdowns'
-                    >
-                      <DetailCards />
-                    </section>
-
-                    <section aria-label='Projected company and personal budgets'>
-                      <TaxPots />
-                    </section>
-
-                    <section aria-label='Pension gap warning'>
-                      <PensionGapWarning />
-                    </section>
-
-                    <section data-director-section='director-key-dates' aria-label='Key dates'>
-                      <KeyDates />
-                    </section>
-                  </>
-                )}
-
-                {/* Email CTA Banner */}
-                <div className='mt-8 rounded-sm border border-primary/25 bg-card p-6'>
-                  <div className='flex flex-col items-center justify-between gap-4 sm:flex-row'>
-                    <div className='text-center sm:text-left'>
-                      <h3 className='mb-1 text-lg font-semibold text-foreground'>
-                        Save this breakdown for your records
-                      </h3>
-                      <p className='text-sm text-muted-foreground'>
-                        Get a full tax strategy report emailed to you - perfect for sharing with
-                        your accountant.
-                      </p>
-                    </div>
-                    <Button
-                      onClick={openEmailDialog}
-                      disabled={!canEmail}
-                      aria-describedby={emailUnavailableReason ? emailUnavailableId : undefined}
-                      variant='outline'
-                      className='flex shrink-0 items-center gap-2 px-6 py-3 font-semibold'
-                    >
-                      <Mail className='size-4' aria-hidden='true' />
-                      Email My Results
-                    </Button>
-                  </div>
-                  {emailUnavailableReason && (
-                    <p
-                      id={emailUnavailableId}
-                      role='status'
-                      aria-label='Email availability'
-                      className='mt-3 text-sm text-muted-foreground'
-                    >
-                      {emailUnavailableReason}
+          )}
+          {hasComparison && formData ? (
+            <div className='space-y-6'>
+              <div className='flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2'>
+                <h2
+                  ref={resultsHeading}
+                  tabIndex={-1}
+                  className='font-display text-3xl leading-tight font-semibold sm:text-4xl'
+                >
+                  Your results
+                </h2>
+                <div className='flex flex-wrap gap-x-4 gap-y-2 text-sm font-medium text-primary'>
+                  {!isSurvivalMode && (
+                    <a className='underline underline-offset-4' href='#director-workings'>
+                      View workings
+                    </a>
+                  )}
+                  <a className='underline underline-offset-4' href='#director-calculator'>
+                    Back to your numbers
+                  </a>
+                </div>
+              </div>
+              <p className='text-sm text-muted-foreground'>
+                {formData.mode === 'monthly'
+                  ? DIRECTOR_MONTHLY_COMPANY_BASIS
+                  : DIRECTOR_ANNUAL_COMPANY_BASIS}{' '}
+                {DIRECTOR_CURRENT_PERSONAL_TAX_BASIS}
+              </p>
+              {(formData.includesVat ||
+                formData.hasOtherPAYEEmployment ||
+                formData.pensionContribution > 0) && (
+                <section
+                  aria-label='About this estimate'
+                  className='space-y-2 rounded-sm border border-border bg-card p-4 text-sm text-muted-foreground'
+                  data-testid='director-estimate-notes'
+                >
+                  {formData.includesVat && (
+                    <p>
+                      An earlier entry was marked as including VAT. Check that the sales figure for
+                      this estimate excludes any VAT you charged.
                     </p>
                   )}
-                </div>
-              </div>
-            ) : hasPreviousSubmission || calculationError ? null : (
-              /* Empty State */
-              <div className='flex min-h-[calc(100dvh-11rem)] flex-col items-center justify-center rounded-sm border border-dashed border-border/70 bg-background px-5 py-8 sm:min-h-[calc(100dvh-9rem)] sm:px-8 lg:min-h-screen'>
-                <div className='mx-auto max-w-xl text-center'>
-                  <p className='mb-3 text-xs font-semibold tracking-[0.28em] text-primary/90 uppercase'>
-                    Start Here
-                  </p>
-                  <div className='mx-auto mb-5 flex size-20 items-center justify-center rounded-sm border border-primary/25 bg-card'>
-                    <Calculator className='size-10 text-primary' />
-                  </div>
-                  <h2 className='font-display mb-3 text-[1.7rem] leading-tight font-semibold text-foreground sm:text-[2rem]'>
-                    Enter your numbers to compare director pay options
-                  </h2>
-                  <p className='mx-auto max-w-2xl text-sm leading-7 text-muted-foreground sm:text-base'>
-                    Enter annual revenue and business expenses, or monthly contract income and
-                    costs, plus your tax region. Enter revenue before expenses, not profit: the
-                    calculator subtracts costs to estimate profit before the director salary being
-                    compared.
-                  </p>
-
-                  <div className='mt-6 grid gap-3 text-left sm:grid-cols-3'>
-                    {[
-                      {
-                        title: '1. Revenue or contract income',
-                        copy: 'Use annual revenue or monthly contract income, not profit after expenses.',
-                      },
-                      {
-                        title: '2. Expenses and region',
-                        copy: 'Exclude director salary and employer NI modelled in the comparison from expenses, then select your tax region.',
-                      },
-                      {
-                        title: '3. Compare outcomes',
-                        copy: 'See take-home, tax pots, and common salary/dividend mixes.',
-                      },
-                    ].map((item) => (
-                      <div key={item.title} className='rounded-sm border border-border bg-card p-4'>
-                        <h3 className='mb-1 text-sm font-medium text-foreground'>{item.title}</h3>
-                        <p className='text-sm leading-6 text-muted-foreground'>{item.copy}</p>
-                      </div>
-                    ))}
-                  </div>
-
-                  <div className='mt-6 space-y-3'>
-                    <p className='hidden text-sm text-muted-foreground lg:block'>
-                      Use the <span className='font-medium text-foreground'>Your Numbers</span>{' '}
-                      panel on the left to start the comparison.
+                  {formData.hasOtherPAYEEmployment && (
+                    <p>
+                      This estimate applies the annual director National Insurance thresholds to pay
+                      from this company. It assumes your other job has a separate National Insurance
+                      calculation. Ask your payroll provider if your earnings must be combined, for
+                      example if the employers carry on business in association, or if HMRC has
+                      approved deferment. HMRC may refund contributions paid above the annual
+                      maximum across jobs.
                     </p>
-
-                    <Button
-                      type='button'
-                      onClick={() => setMobileInputsOpen(true)}
-                      variant='outline'
-                      className='inline-flex min-h-11 items-center gap-2 px-5 py-3 font-semibold lg:hidden'
+                  )}
+                  {formData.pensionContribution > 0 && (
+                    <p>
+                      Company pension contributions count towards your annual allowance across all
+                      your pensions. Going over your available allowance may mean a personal tax
+                      charge, which is not included in this estimate. Unused allowance from the
+                      previous three tax years may help; high income or some pension withdrawals can
+                      reduce your allowance.
+                    </p>
+                  )}
+                </section>
+              )}
+              {companyShortfall > 0 && (
+                <p className='rounded-sm border border-warning/40 bg-card p-4 text-sm'>
+                  Available company profit falls short of the Class 1A National Insurance bill by{' '}
+                  {formatCurrency(companyShortfall)}. The full-year strategies have £0 available for
+                  salary or dividends.
+                </p>
+              )}
+              {mix && (mix.minimumSalaryShortfall ?? 0) > 0 && (
+                <p className='rounded-sm border border-warning/40 bg-card p-4 text-sm'>
+                  The highest affordable salary is {formatCurrency(mix.salary)}, which falls{' '}
+                  {formatCurrency(mix.minimumSalaryShortfall ?? 0)} short of your minimum.
+                </p>
+              )}
+              {isSurvivalMode ? (
+                <>
+                  <section data-director-section='director-survival' aria-label='Survival plan'>
+                    <SurvivalModePanel />
+                  </section>
+                  <DirectorWarnings monthlyDraw={monthlyDraw} />
+                  <section data-director-section='director-key-dates' aria-label='Key dates'>
+                    <KeyDates />
+                  </section>
+                </>
+              ) : (
+                <>
+                  {activeScenario && monthlyDraw && (
+                    <section
+                      className='space-y-3 rounded-sm border border-primary/25 bg-card p-4 sm:p-6'
+                      aria-labelledby='director-draw-heading'
                     >
-                      <Calculator className='size-4' aria-hidden='true' />
-                      Open Calculator
-                    </Button>
+                      {/* biome-ignore lint/correctness/useUniqueElementIds: The route renders one submitted monthly estimate. */}
+                      <h3
+                        id='director-draw-heading'
+                        className='text-sm font-semibold text-muted-foreground'
+                      >
+                        Estimated draw this month
+                      </h3>
+                      <p className='font-mono text-3xl leading-tight font-semibold break-words text-primary tabular-nums sm:text-4xl'>
+                        {formatCurrencyInputValue(monthlyDraw.safeMonthlyDraw)}
+                      </p>
+                      <dl className='grid gap-x-5 gap-y-2 border-t border-border pt-3 text-sm sm:grid-cols-2'>
+                        <div className='flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1'>
+                          <dt className='text-muted-foreground'>Required buffer</dt>
+                          <dd className='font-mono font-medium tabular-nums'>
+                            {formatCurrencyInputValue(monthlyDraw.requiredBuffer)}
+                          </dd>
+                        </div>
+                        <div className='flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1'>
+                          <dt className='text-muted-foreground'>Buffer status</dt>
+                          <dd
+                            className={cn(
+                              'font-medium',
+                              !monthlyDraw.hasBufferShortfall && 'text-success',
+                            )}
+                          >
+                            {monthlyDraw.hasBufferShortfall
+                              ? `Shortfall ${formatCurrencyInputValue(monthlyDraw.shortfall)}`
+                              : 'On track'}
+                          </dd>
+                        </div>
+                      </dl>
+                      {(monthlyDraw.hasBufferShortfall || monthlyDraw.spendingShortfall > 0) && (
+                        <div className='space-y-1 rounded-sm border border-warning/45 bg-warning/10 p-3 text-sm text-foreground'>
+                          {monthlyDraw.hasBufferShortfall && (
+                            <p>
+                              <strong>Cash Buffer Shortfall.</strong> Cash after the projected
+                              company tax and employer NI reserve is below the required buffer.
+                              Consider reducing drawings or increasing runway cash.
+                            </p>
+                          )}
+                          {monthlyDraw.spendingShortfall > 0 && (
+                            <p className='font-medium'>
+                              {formatCurrencyInputValue(monthlyDraw.spendingShortfall)}/mo below
+                              your spending target
+                            </p>
+                          )}
+                        </div>
+                      )}
+                      <p className='text-sm text-muted-foreground'>
+                        This estimate covers this month only. It uses bank cash after the buffer and
+                        the Corporation Tax and employer NI reserve for the full projection period.
+                        Projected monthly take-home caps the draw.{' '}
+                        {formData.additionalCommittedCash === undefined
+                          ? 'Additional commitments were left blank, so they are excluded.'
+                          : `The estimate deducts ${formatCurrencyInputValue(formData.additionalCommittedCash)} in additional commitments.`}
+                        {isProfitWhatIfActive &&
+                          ' Take-home and tax reserves use the simulated profit. The buffer uses your submitted monthly running costs.'}
+                      </p>
+                    </section>
+                  )}
 
-                    <div className='flex items-center justify-center gap-2 text-sm text-muted-foreground'>
-                      <span
-                        className='size-2 rounded-sm border border-primary/50 bg-primary'
-                        aria-hidden='true'
-                      />
-                      On mobile, tap the calculator button to enter your figures.
-                    </div>
+                  <div data-director-section='director-recommendation'>
+                    <RecommendationHero />
                   </div>
+
+                  <DirectorWarnings monthlyDraw={monthlyDraw} />
+
+                  <section data-director-section='director-summary' aria-label='Summary cards'>
+                    <SummaryCards
+                      monthlyDraw={activeScenario ? monthlyDraw?.safeMonthlyDraw : undefined}
+                    />
+                  </section>
+
+                  <section
+                    data-director-section='director-strategy'
+                    aria-label='Strategy comparison'
+                  >
+                    <StrategyComparisonTable />
+                  </section>
+
+                  {/* biome-ignore lint/correctness/useUniqueElementIds: Stable target for the results link. */}
+                  <section
+                    id='director-workings'
+                    tabIndex={-1}
+                    data-director-section='director-details'
+                    aria-label='Detailed breakdowns'
+                  >
+                    <DetailCards />
+                  </section>
+
+                  <section aria-label='Projected company and personal budgets'>
+                    <TaxPots />
+                  </section>
+
+                  <section aria-label='Pension gap warning'>
+                    <PensionGapWarning />
+                  </section>
+
+                  <section data-director-section='director-key-dates' aria-label='Key dates'>
+                    <KeyDates />
+                  </section>
+                </>
+              )}
+
+              {/* Email CTA Banner */}
+              <div className='mt-8 rounded-sm border border-primary/25 bg-card p-6'>
+                <div className='flex flex-col items-center justify-between gap-4 sm:flex-row'>
+                  <div className='text-center sm:text-left'>
+                    <h3 className='mb-1 text-lg font-semibold text-foreground'>
+                      Save this breakdown for your records
+                    </h3>
+                    <p className='text-sm text-muted-foreground'>
+                      Get a full tax strategy report emailed to you - perfect for sharing with your
+                      accountant.
+                    </p>
+                  </div>
+                  <Button
+                    onClick={openEmailDialog}
+                    disabled={!canEmail}
+                    aria-describedby={emailUnavailableReason ? emailUnavailableId : undefined}
+                    variant='outline'
+                    className='flex shrink-0 items-center gap-2 px-6 py-3 font-semibold'
+                  >
+                    <Mail className='size-4' aria-hidden='true' />
+                    Email My Results
+                  </Button>
                 </div>
+                {emailUnavailableReason && (
+                  <p
+                    id={emailUnavailableId}
+                    role='status'
+                    aria-label='Email availability'
+                    className='mt-3 text-sm text-muted-foreground'
+                  >
+                    {emailUnavailableReason}
+                  </p>
+                )}
               </div>
-            )}
-          </main>
-        }
-        education={<EducationPanel monthlyDraw={monthlyDraw} />}
-        inputsCollapsed={inputsCollapsed}
-        educationCollapsed={educationCollapsed}
-        onToggleInputs={() => {
-          setReviewLegacyIn(null);
-          setInputsCollapsed((prev) => !prev);
-        }}
-        desktopInputsInitialFocusSelector={
-          reviewLegacyIn === 'desktop' ? LEGACY_RESTORE_SELECTOR : undefined
-        }
-        onToggleEducation={() => setEducationCollapsed((prev) => !prev)}
-        mobileInputsOpen={mobileInputsOpen}
-        onToggleMobileInputs={() => {
-          setReviewLegacyIn(null);
-          setMobileInputsOpen((prev) => !prev);
-        }}
-        mobileInputsReady={hasComparison}
-        mobileInputsInitialFocusSelector={
-          reviewLegacyIn === 'mobile' ? LEGACY_RESTORE_SELECTOR : undefined
-        }
-        mobileEducationOpen={mobileEducationOpen}
-        onToggleMobileEducation={() => setMobileEducationOpen((prev) => !prev)}
-      />
+            </div>
+          ) : null}
+        </section>
+      </div>
 
       {/* Email Results Dialog */}
       <EmailResultsDialog
