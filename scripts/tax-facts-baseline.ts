@@ -115,19 +115,11 @@ const BASELINE_ENTRIES = [
   ],
   ['src/components/molecules/DirectorGuide/calculator/PensionGapWarning.tsx', 'rate', '12', 1],
   [
-    'src/components/molecules/DirectorGuide/dashboard/EducationPanel.tsx',
+    'src/components/molecules/DirectorGuide/dashboard/DirectorWarnings.tsx',
     'policy-value',
     '1000',
-    6,
+    4,
   ],
-  [
-    'src/components/molecules/DirectorGuide/dashboard/EducationPanel.tsx',
-    'policy-value',
-    '50000',
-    1,
-  ],
-  ['src/components/molecules/DirectorGuide/dashboard/EducationPanel.tsx', 'rate', '19', 1],
-  ['src/components/molecules/DirectorGuide/dashboard/EducationPanel.tsx', 'rate', '25', 1],
   [
     'src/components/molecules/DirectorGuide/inputs/EmploymentAllowanceInput.tsx',
     'policy-value',

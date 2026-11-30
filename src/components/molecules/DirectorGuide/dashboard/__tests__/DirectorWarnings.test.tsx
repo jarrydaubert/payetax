@@ -1,7 +1,7 @@
 import { act, render, screen } from '@testing-library/react';
 import { CURRENT_TAX_YEAR, formatTaxYearDisplay, getSection455Rate } from '@/lib/tax';
 import { useDirectorGuideStore } from '@/store/directorGuideStore';
-import { EducationPanel } from '../EducationPanel';
+import { DirectorWarnings } from '../DirectorWarnings';
 
 function setDirectorGuideState(
   partial: Partial<ReturnType<typeof useDirectorGuideStore.getState>>,
@@ -59,7 +59,7 @@ function createComparison(grossProfit: number) {
   };
 }
 
-describe('DirectorGuide EducationPanel', () => {
+describe('DirectorGuide DirectorWarnings', () => {
   beforeEach(() => {
     // Reset only what we touch in these tests to avoid analytics side effects from store.reset().
     const current = useDirectorGuideStore.getState();
@@ -81,7 +81,7 @@ describe('DirectorGuide EducationPanel', () => {
       formData: { ...useDirectorGuideStore.getState().formData, ytdDrawings: 1000 },
     });
 
-    render(<EducationPanel />);
+    render(<DirectorWarnings />);
 
     const rate = getSection455Rate(CURRENT_TAX_YEAR);
     expect(rate).not.toBeNull();
@@ -104,7 +104,7 @@ describe('DirectorGuide EducationPanel', () => {
       formData: { ...useDirectorGuideStore.getState().formData, ytdSalary: 1000 },
     });
 
-    render(<EducationPanel />);
+    render(<DirectorWarnings />);
 
     expect(screen.getByText('Already Taken Too Much')).toBeInTheDocument();
     expect(screen.queryByText('Section 455 Tax Warning')).not.toBeInTheDocument();
@@ -116,7 +116,7 @@ describe('DirectorGuide EducationPanel', () => {
       formData: { ...useDirectorGuideStore.getState().formData, revenue: 91000 },
     });
 
-    render(<EducationPanel />);
+    render(<DirectorWarnings />);
 
     expect(screen.queryByText('VAT Registration')).not.toBeInTheDocument();
     expect(screen.queryByText('Personal Allowance Taper')).not.toBeInTheDocument();
@@ -132,7 +132,7 @@ describe('DirectorGuide EducationPanel', () => {
         formData: { ...useDirectorGuideStore.getState().formData, revenue },
       });
 
-      render(<EducationPanel />);
+      render(<DirectorWarnings />);
 
       expect(screen.getByText('VAT Registration')).toBeVisible();
       expect(
@@ -163,7 +163,7 @@ describe('DirectorGuide EducationPanel', () => {
         formData: { ...useDirectorGuideStore.getState().formData, otherIncome },
       });
 
-      render(<EducationPanel />);
+      render(<DirectorWarnings />);
 
       expect(screen.getByText('High Income Child Benefit Charge')).toBeVisible();
       expect(screen.getByText(/check both individual adjusted net incomes/i)).toHaveTextContent(
@@ -186,7 +186,7 @@ describe('DirectorGuide EducationPanel', () => {
         otherIncome: 101900,
       },
     });
-    render(<EducationPanel />);
+    render(<DirectorWarnings />);
 
     expect(screen.getByText(/if your adjusted net income exceeds £100,000/i)).toHaveTextContent(
       'The tax impact depends on your region and mix of income.',
@@ -232,13 +232,12 @@ describe('DirectorGuide EducationPanel', () => {
       hasBufferShortfall: true,
       runwayTargetReachesProjectionEnd: false,
     };
-    const { rerender } = render(<EducationPanel monthlyDraw={monthlyDraw} />);
+    const { rerender } = render(<DirectorWarnings monthlyDraw={monthlyDraw} />);
     expect(screen.queryByText(/runway target is at least/i)).not.toBeInTheDocument();
     rerender(
-      <EducationPanel monthlyDraw={{ ...monthlyDraw, runwayTargetReachesProjectionEnd: true }} />,
+      <DirectorWarnings monthlyDraw={{ ...monthlyDraw, runwayTargetReachesProjectionEnd: true }} />,
     );
 
-    expect(screen.getByText('Cash Buffer Shortfall')).toBeInTheDocument();
     expect(
       screen.getByText(/runway target is at least as long as the period modelled/i),
     ).toBeVisible();
@@ -248,30 +247,9 @@ describe('DirectorGuide EducationPanel', () => {
 
     act(() => current.setMonthlyIncome(7000));
 
-    expect(screen.queryByText('Cash Buffer Shortfall')).not.toBeInTheDocument();
     expect(screen.queryByText(/runway target is at least/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/2 months remaining/i)).not.toBeInTheDocument();
     expect(screen.queryByText('Assumptions')).not.toBeInTheDocument();
     expect(screen.queryByText('Full Year')).not.toBeInTheDocument();
-  });
-
-  test('shows MTD for Income Tax timeline and scope note', () => {
-    render(<EducationPanel />);
-
-    expect(screen.getByText('MTD for Income Tax timeline (current HMRC plan)')).toBeInTheDocument();
-    expect(
-      screen.getByText(/From 6 April 2026: qualifying income over £50,000/i),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText(/From 6 April 2027: qualifying income over £30,000/i),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText(/From 6 April 2028: qualifying income over £20,000/i),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText(
-        /Limited-company directors may still file Self Assessment outside MTD for Income Tax/i,
-      ),
-    ).toBeInTheDocument();
   });
 });

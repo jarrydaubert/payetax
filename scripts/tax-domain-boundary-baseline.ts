@@ -34,12 +34,12 @@ const BASELINE_ENTRIES = [
     ['type:YourSetupResult'],
   ],
   [
-    'src/components/molecules/DirectorGuide/dashboard/EducationPanel.tsx',
+    'src/components/molecules/DirectorGuide/dashboard/DirectorWarnings.tsx',
     '@/constants/taxRates',
     ['CURRENT_TAX_YEAR', 'CURRENT_TAX_YEAR_DISPLAY', 'TAX_RATES'],
   ],
   [
-    'src/components/molecules/DirectorGuide/dashboard/EducationPanel.tsx',
+    'src/components/molecules/DirectorGuide/dashboard/DirectorWarnings.tsx',
     '@/lib/tax/businessThresholds',
     ['DIRECTOR_GUIDE_BUSINESS_THRESHOLDS'],
   ],

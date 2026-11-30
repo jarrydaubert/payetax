@@ -153,8 +153,9 @@ describe('DirectorGuide InputsPanel', () => {
     });
     render(<InputsPanel />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Full Inputs' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Advanced Options' }));
+    fireEvent.click(screen.getByText('Adjust figures and options'));
+    fireEvent.click(screen.getByText('Scenario options and existing pay'));
+    fireEvent.click(screen.getByText('Company adjustments'));
 
     const included = screen.getByRole('checkbox', {
       name: 'Already included in business expenses',
@@ -168,20 +169,21 @@ describe('DirectorGuide InputsPanel', () => {
     expect(useDirectorGuideStore.getState().formData.isPensionAlreadyDeducted).toBe(true);
   });
 
-  it('uses quick start by default and reveals full sections on demand', () => {
+  it('shows the core fields and progressively discloses named options', () => {
     render(<InputsPanel />);
 
-    expect(screen.queryByText('Already Taken This Year')).not.toBeInTheDocument();
-    expect(screen.getByText('Add More Detail')).toBeInTheDocument();
+    const summary = screen.getByText('Adjust figures and options');
+    expect(summary.parentElement).not.toHaveAttribute('open');
+    expect(screen.getByLabelText('Annual Revenue')).toBeVisible();
+    expect(screen.getByText('Amounts already taken')).not.toBeVisible();
+    fireEvent.click(summary);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Full Inputs' }));
-
-    expect(screen.getByText('Already Taken This Year')).toBeInTheDocument();
-    expect(screen.getByText('Your Situation')).toBeInTheDocument();
-    expect(screen.getByText('Compare My Setup')).toBeInTheDocument();
+    expect(screen.getByText('Amounts already taken')).toBeVisible();
+    expect(screen.getByText('Income and payroll')).toBeVisible();
+    expect(screen.getByText('Scenario options and existing pay')).toBeVisible();
   });
 
-  it('shows hidden detailed inputs when quick start would hide active values', () => {
+  it('shows hidden detailed inputs when the closed disclosure contains active values', () => {
     const current = useDirectorGuideStore.getState();
     setStoreState({
       formData: {
@@ -194,9 +196,10 @@ describe('DirectorGuide InputsPanel', () => {
 
     render(<InputsPanel />);
 
-    expect(screen.getByText(/Saved detailed inputs are still active/)).toBeInTheDocument();
+    expect(screen.getByText(/In use:/)).toBeInTheDocument();
     expect(screen.getByText(/other income/)).toBeInTheDocument();
 
+    fireEvent.click(screen.getByText('Adjust figures and options'));
     fireEvent.click(screen.getByRole('button', { name: 'Clear Details' }));
 
     const state = useDirectorGuideStore.getState().formData;
@@ -315,7 +318,8 @@ describe('DirectorGuide InputsPanel', () => {
 
   it('uses explicit apply/reset/clear controls for Compare My Setup', () => {
     render(<InputsPanel />);
-    fireEvent.click(screen.getByRole('button', { name: 'Full Inputs' }));
+    fireEvent.click(screen.getByText('Adjust figures and options'));
+    fireEvent.click(screen.getByText('Scenario options and existing pay'));
 
     fireEvent.change(screen.getByLabelText('Your Current Salary'), { target: { value: '12000' } });
     fireEvent.change(screen.getByLabelText('Your Current Dividends'), {
@@ -498,8 +502,9 @@ describe('DirectorGuide InputsPanel', () => {
 
     it('exposes a decimal keypad on every currency field', () => {
       render(<InputsPanel />);
-      fireEvent.click(screen.getByRole('button', { name: 'Full Inputs' }));
-      fireEvent.click(screen.getByRole('button', { name: 'Advanced Options' }));
+      fireEvent.click(screen.getByText('Adjust figures and options'));
+      fireEvent.click(screen.getByText('Scenario options and existing pay'));
+      fireEvent.click(screen.getByText('Company adjustments'));
 
       for (const label of [
         'Annual Revenue',
@@ -522,8 +527,9 @@ describe('DirectorGuide InputsPanel', () => {
     it('preserves pence in optional amounts and treats a cleared optional amount as £0', async () => {
       const user = userEvent.setup();
       render(<InputsPanel />);
-      await user.click(screen.getByRole('button', { name: 'Full Inputs' }));
+      await user.click(screen.getByText('Adjust figures and options'));
 
+      await user.click(screen.getByText('Amounts already taken'));
       const ytdSalary = screen.getByLabelText('YTD Salary');
       await user.clear(ytdSalary);
       await user.paste('£1,500.25');
@@ -585,73 +591,44 @@ describe('DirectorGuide InputsPanel', () => {
       expect(screen.getByText(CURRENCY_INPUT_ERRORS.negative)).toBeInTheDocument();
     });
 
-    it('keeps invalid hidden detail amounts visible from Quick Start', async () => {
+    it('keeps invalid detail drafts available when a disclosure is closed', async () => {
       const user = userEvent.setup();
       render(<InputsPanel />);
-      await user.click(screen.getByRole('button', { name: 'Full Inputs' }));
+      await user.click(screen.getByText('Adjust figures and options'));
 
+      await user.click(screen.getByText('Amounts already taken'));
       await user.type(screen.getByLabelText('YTD Salary'), '-250', {
         initialSelectionStart: 0,
         initialSelectionEnd: 2,
       });
-      await user.click(screen.getByRole('button', { name: 'Quick Start' }));
+      await user.click(screen.getByText('Adjust figures and options'));
 
       expect(useDirectorGuideStore.getState().inputErrors.ytdSalary?.text).toBe('-250');
       expect(screen.getByTestId('director-hidden-input-error')).toBeInTheDocument();
 
-      await user.click(screen.getByRole('button', { name: 'Review Details' }));
+      await user.click(screen.getByText('Adjust figures and options'));
       expect(screen.getByLabelText('YTD Salary')).toHaveValue('-250');
       expect(screen.getByText(CURRENCY_INPUT_ERRORS.negative)).toBeInTheDocument();
     });
 
-    it('opens Advanced Options for a held invalid amount and keeps it open once corrected', async () => {
+    it('reveals a held invalid pension draft and keeps the group open as it is corrected', async () => {
       const user = userEvent.setup();
-      // As after closing and reopening the mobile drawer: held text, fresh panel state.
       useDirectorGuideStore.getState().setInputError('pensionContribution', {
         text: '5000x',
         error: CURRENCY_INPUT_ERRORS.malformed,
       });
       render(<InputsPanel />);
-      await user.click(screen.getByRole('button', { name: 'Full Inputs' }));
-
-      const toggle = screen.getByRole('button', { name: 'Advanced Options' });
-      expect(toggle).toHaveAttribute('aria-expanded', 'true');
+      await user.click(screen.getByText('Adjust figures and options'));
+      const toggle = screen.getByText('Company adjustments');
+      await user.click(toggle);
       const pension = screen.getByLabelText('Employer Pension');
       expect(pension).toHaveValue('5000x');
 
       await user.type(pension, '{Backspace}', { initialSelectionStart: 5, initialSelectionEnd: 5 });
 
       expect(useDirectorGuideStore.getState().formData.pensionContribution).toBe(5000);
-      expect(toggle).toHaveAttribute('aria-expanded', 'true');
-      expect(screen.getByLabelText('Employer Pension')).toHaveFocus();
-    });
-
-    it('keeps two mounted panels (desktop and mobile drawer) in sync', async () => {
-      const user = userEvent.setup();
-      useDirectorGuideStore.getState().setRevenue(30000);
-      render(
-        <>
-          <div data-testid='desktop'>
-            <InputsPanel />
-          </div>
-          <div data-testid='drawer'>
-            <InputsPanel />
-          </div>
-        </>,
-      );
-      const [desktop, drawer] = screen.getAllByLabelText('Annual Revenue') as HTMLInputElement[];
-
-      await user.type(drawer, 'abc', { initialSelectionStart: 0, initialSelectionEnd: 7 });
-      await user.tab();
-      expect(desktop).toHaveValue('abc');
-      expect(desktop).toHaveAttribute('aria-invalid', 'true');
-
-      await user.type(drawer, '{Backspace}{Backspace}{Backspace}45000');
-      await user.tab();
-      expect(formData().revenue).toBe(45000);
-      expect(desktop).toHaveValue('£45,000');
-      expect(desktop).not.toHaveAttribute('aria-invalid');
-      expect(useDirectorGuideStore.getState().inputErrors).toEqual({});
+      expect(toggle.parentElement).toHaveAttribute('open');
+      expect(pension).toHaveFocus();
     });
 
     it('switches a formatted amount to plain edit text on focus so digits can be added or removed', async () => {
@@ -704,7 +681,8 @@ describe('DirectorGuide InputsPanel', () => {
       'discards invalid setup text on %s even when the input retains focus',
       (action) => {
         render(<InputsPanel />);
-        fireEvent.click(screen.getByRole('button', { name: 'Full Inputs' }));
+        fireEvent.click(screen.getByText('Adjust figures and options'));
+        fireEvent.click(screen.getByText('Scenario options and existing pay'));
         const salary = screen.getByLabelText('Your Current Salary');
         fireEvent.focus(salary);
         fireEvent.change(salary, { target: { value: '-12' } });
@@ -721,7 +699,7 @@ describe('DirectorGuide InputsPanel', () => {
     it('disables Apply in Compare My Setup while a draft amount is invalid', async () => {
       const user = userEvent.setup();
       render(<InputsPanel />);
-      await user.click(screen.getByRole('button', { name: 'Full Inputs' }));
+      await user.click(screen.getByText('Adjust figures and options'));
 
       const salary = screen.getByLabelText('Your Current Salary');
       await user.type(salary, '12,570.50');

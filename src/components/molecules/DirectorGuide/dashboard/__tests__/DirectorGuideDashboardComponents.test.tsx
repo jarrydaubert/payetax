@@ -1,10 +1,7 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
-import { usePathname } from 'next/navigation';
+import { render, screen } from '@testing-library/react';
 import { calculateSalaryScenario } from '@/lib/tax/strategyComparison';
 import { useDirectorGuideStore } from '@/store/directorGuideStore';
-import { DashboardLayout } from '../DashboardLayout';
 import { DetailCards } from '../DetailCards';
-import { SidebarNav } from '../SidebarNav';
 import { SummaryCards } from '../SummaryCards';
 
 jest.mock('@/lib/tax/strategyComparison', () => {
@@ -14,10 +11,6 @@ jest.mock('@/lib/tax/strategyComparison', () => {
     calculateSalaryScenario: jest.fn(),
   };
 });
-
-jest.mock('next/navigation', () => ({
-  usePathname: jest.fn(),
-}));
 
 const mockCalculateSalaryScenario = calculateSalaryScenario as jest.Mock;
 
@@ -81,7 +74,6 @@ function setStoreState(partial: Partial<ReturnType<typeof useDirectorGuideStore.
 
 describe('Director Intelligence dashboard components', () => {
   beforeEach(() => {
-    (usePathname as jest.Mock).mockReturnValue('/');
     const current = useDirectorGuideStore.getState();
     setStoreState({
       ...current,
@@ -177,175 +169,6 @@ describe('Director Intelligence dashboard components', () => {
 
       render(<DetailCards />);
       expect(mockCalculateSalaryScenario).not.toHaveBeenCalled();
-    });
-  });
-
-  describe('DashboardLayout', () => {
-    it('renders desktop panels and toggle buttons', () => {
-      const handleInputs = jest.fn();
-      const handleEducation = jest.fn();
-
-      render(
-        <DashboardLayout
-          sidebar={<div>Sidebar</div>}
-          inputs={<div>Inputs</div>}
-          main={<div>Main</div>}
-          education={<div>Education</div>}
-          inputsCollapsed={true}
-          educationCollapsed={true}
-          onToggleInputs={handleInputs}
-          onToggleEducation={handleEducation}
-        />,
-      );
-
-      fireEvent.click(screen.getByLabelText('Show inputs panel'));
-      fireEvent.click(screen.getByLabelText('Show learn panel'));
-
-      expect(handleInputs).toHaveBeenCalled();
-      expect(handleEducation).toHaveBeenCalled();
-    });
-
-    it('opens mobile drawers and closes via button', () => {
-      const handleMobileInputs = jest.fn();
-
-      render(
-        <DashboardLayout
-          sidebar={<div>Sidebar</div>}
-          inputs={<div>Inputs</div>}
-          main={<div>Main</div>}
-          education={<div>Education</div>}
-          mobileInputsOpen={true}
-          mobileInputsReady={true}
-          onToggleMobileInputs={handleMobileInputs}
-        />,
-      );
-
-      const mobileDrawer = screen.getByRole('dialog');
-      expect(mobileDrawer).toBeInTheDocument();
-      expect(within(mobileDrawer).getByText('Your Numbers').parentElement).toHaveClass(
-        'pt-[calc(env(safe-area-inset-top,0px)+0.75rem)]',
-      );
-
-      const closeButton = screen.getByLabelText('Close your numbers panel');
-      expect(closeButton).toHaveClass('h-11', 'w-11');
-      expect(mobileDrawer.querySelector('div.flex-1.overflow-y-auto')).toHaveClass(
-        'pb-[calc(env(safe-area-inset-bottom,0px)+0.75rem)]',
-      );
-      expect(screen.getByText('Results are ready.').parentElement).not.toHaveClass(
-        'backdrop-blur-sm',
-      );
-      expect(screen.getByText('Results are ready.')).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: 'View results' })).toBeInTheDocument();
-
-      fireEvent.click(screen.getByLabelText('Close your numbers panel'));
-      expect(handleMobileInputs).toHaveBeenCalled();
-    });
-
-    it('does not steal input focus when drawer rerenders with a new close handler', () => {
-      const { rerender } = render(
-        <DashboardLayout
-          sidebar={<div>Sidebar</div>}
-          inputs={
-            <div className='p-4'>
-              <input aria-label='Revenue' />
-            </div>
-          }
-          main={<div>Main</div>}
-          mobileInputsOpen={true}
-          onToggleMobileInputs={() => {}}
-        />,
-      );
-
-      const drawer = screen.getByRole('dialog', { name: 'Your Numbers' });
-      const input = within(drawer).getByLabelText('Revenue');
-      input.focus();
-      expect(input).toHaveFocus();
-
-      rerender(
-        <DashboardLayout
-          sidebar={<div>Sidebar</div>}
-          inputs={
-            <div className='p-4'>
-              <input aria-label='Revenue' />
-            </div>
-          }
-          main={<div>Main</div>}
-          mobileInputsOpen={true}
-          onToggleMobileInputs={() => {}}
-        />,
-      );
-
-      expect(input).toHaveFocus();
-    });
-  });
-
-  describe('SidebarNav', () => {
-    it('shows workflow links only when dashboard variant is available', () => {
-      const { rerender } = render(<SidebarNav />);
-      expect(screen.queryByText('Workflow')).not.toBeInTheDocument();
-
-      rerender(<SidebarNav dashboardVariant='normal' />);
-      expect(screen.getByText('Workflow')).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: 'Summary' })).toBeInTheDocument();
-    });
-
-    it('calls reset handler from actions', () => {
-      const handleReset = jest.fn();
-      render(<SidebarNav onReset={handleReset} />);
-
-      fireEvent.click(screen.getByRole('button', { name: 'Reset Guide' }));
-      expect(handleReset).toHaveBeenCalledTimes(1);
-    });
-
-    it('scrolls main container when workflow link is clicked', () => {
-      const mainScroll = document.createElement('div');
-      mainScroll.setAttribute('data-director-scroll-root', 'true');
-      Object.defineProperty(mainScroll, 'scrollTop', {
-        value: 180,
-        writable: true,
-      });
-      Object.defineProperty(mainScroll, 'scrollTo', {
-        value: jest.fn(),
-      });
-      Object.defineProperty(mainScroll, 'getBoundingClientRect', {
-        value: () => ({
-          top: 100,
-          left: 0,
-          right: 1000,
-          bottom: 800,
-          width: 1000,
-          height: 700,
-          x: 0,
-          y: 100,
-          toJSON: () => ({}),
-        }),
-      });
-      document.body.appendChild(mainScroll);
-
-      const section = document.createElement('section');
-      section.setAttribute('data-director-section', 'director-summary');
-      Object.defineProperty(section, 'getBoundingClientRect', {
-        value: () => ({
-          top: 360,
-          left: 0,
-          right: 1000,
-          bottom: 420,
-          width: 1000,
-          height: 60,
-          x: 0,
-          y: 360,
-          toJSON: () => ({}),
-        }),
-      });
-      document.body.appendChild(section);
-
-      render(<SidebarNav dashboardVariant='normal' />);
-
-      fireEvent.click(screen.getByRole('button', { name: 'Summary' }));
-
-      expect(mainScroll.scrollTo).toHaveBeenCalled();
-      mainScroll.remove();
-      section.remove();
     });
   });
 });

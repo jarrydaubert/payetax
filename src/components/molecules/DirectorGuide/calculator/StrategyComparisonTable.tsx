@@ -342,7 +342,7 @@ function YourSetupCard({
         </div>
         <div className='rounded-sm bg-muted/20 p-3 text-sm text-foreground/80'>
           <span className='font-medium text-foreground'>Not set.</span> Add your salary and
-          dividends in Full Inputs to compare your current setup.
+          dividends under Scenario options and existing pay to compare your current setup.
         </div>
       </div>
     );

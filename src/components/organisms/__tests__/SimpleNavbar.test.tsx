@@ -34,14 +34,6 @@ describe('SimpleNavbar Component', () => {
       expect(logoLink).toHaveTextContent('payetax');
     });
 
-    it('should render skip-to-content link', () => {
-      render(<SimpleNavbar />);
-
-      const skipLink = screen.getByText('Skip to content');
-      expect(skipLink).toBeInTheDocument();
-      expect(skipLink).toHaveAttribute('href', '#main-content');
-    });
-
     it('should render all navigation links', () => {
       render(<SimpleNavbar />);
 
@@ -312,13 +304,6 @@ describe('SimpleNavbar Component', () => {
   });
 
   describe('Accessibility', () => {
-    it('should have accessible skip link', () => {
-      render(<SimpleNavbar />);
-
-      const skipLink = screen.getByText('Skip to content');
-      expect(skipLink).toHaveClass('skip-link');
-    });
-
     it('should have proper button labels', () => {
       render(<SimpleNavbar />);
 

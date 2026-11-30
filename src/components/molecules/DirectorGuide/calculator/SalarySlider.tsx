@@ -1,5 +1,6 @@
 'use client';
 
+import { useId } from 'react';
 import { Slider } from '@/components/ui/slider';
 import { CURRENCY_INPUT_MAX } from '@/lib/currencyInput';
 import { resolveAnnualFinancials } from '@/lib/tax';
@@ -14,6 +15,7 @@ import {
 } from '@/store/directorGuideStore';
 
 export function SalarySlider() {
+  const labelId = useId();
   const formData = useDirectorFormData();
   const sliderSalary = useSliderSalary();
   const profitWhatIfPercent = useProfitWhatIfPercent();
@@ -30,7 +32,9 @@ export function SalarySlider() {
     <div className='space-y-4 rounded-sm border border-border/50 bg-card p-4'>
       <div className='space-y-3'>
         <div className='flex items-center justify-between gap-2'>
-          <span className='text-sm'>Company profit adjustment</span>
+          <span id={`${labelId}-profit`} className='text-sm'>
+            Company profit adjustment
+          </span>
           <button
             type='button'
             onClick={() => setProfitWhatIfPercent(0)}
@@ -47,7 +51,8 @@ export function SalarySlider() {
         </p>
         <Slider
           data-testid='director-profit-slider'
-          thumbLabel='Company profit adjustment'
+          thumbLabelledBy={`${labelId}-profit`}
+          thumbValueText={`${profitWhatIfPercent}%`}
           value={[profitWhatIfPercent]}
           onValueChange={(value) => setProfitWhatIfPercent(value[0] ?? 0)}
           min={DIRECTOR_PROFIT_WHAT_IF_MIN_PERCENT}
@@ -61,7 +66,9 @@ export function SalarySlider() {
         </p>
       ) : (
         <div className='space-y-3'>
-          <p className='text-sm'>Custom salary</p>
+          <p id={`${labelId}-salary`} className='text-sm'>
+            Custom salary
+          </p>
           <p className='text-xs text-muted-foreground'>
             {sliderSalary === null
               ? 'Move the slider to set a custom salary. Affordability is checked when you calculate.'
@@ -69,7 +76,10 @@ export function SalarySlider() {
           </p>
           <Slider
             data-testid='director-salary-slider'
-            thumbLabel='Custom salary'
+            thumbLabelledBy={`${labelId}-salary`}
+            thumbValueText={
+              sliderSalary === null ? 'No custom salary set' : formatCurrency(sliderSalary)
+            }
             value={[sliderSalary ?? 0]}
             onValueChange={(value) => setSliderSalary(value[0] ?? null)}
             min={0}

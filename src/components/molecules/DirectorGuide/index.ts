@@ -4,7 +4,7 @@
  *
  * Post-merge structure:
  * - calculator/ - Strategy comparison, slider, breakdowns
- * - dashboard/ - Layout + EducationPanel
+ * - dashboard/ - Inline inputs, results and warnings
  * - inputs/ - All input components
  */
 

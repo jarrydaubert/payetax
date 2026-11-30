@@ -4,6 +4,8 @@ import { cn } from '@/lib/utils';
 
 export type SliderProps = ComponentPropsWithoutRef<typeof SliderPrimitive.Root> & {
   thumbLabel?: string;
+  thumbLabelledBy?: string;
+  thumbValueText?: string;
 };
 
 /**
@@ -35,7 +37,7 @@ export type SliderProps = ComponentPropsWithoutRef<typeof SliderPrimitive.Root> 
  * ```
  */
 const Slider = forwardRef<ElementRef<typeof SliderPrimitive.Root>, SliderProps>(
-  ({ className, disabled, thumbLabel, ...props }, ref) => (
+  ({ className, disabled, thumbLabel, thumbLabelledBy, thumbValueText, ...props }, ref) => (
     <SliderPrimitive.Root
       ref={ref}
       disabled={disabled}
@@ -68,6 +70,8 @@ const Slider = forwardRef<ElementRef<typeof SliderPrimitive.Root>, SliderProps>(
       </SliderPrimitive.Track>
       <SliderPrimitive.Thumb
         aria-label={thumbLabel}
+        aria-labelledby={thumbLabelledBy}
+        aria-valuetext={thumbValueText}
         className={cn(
           // Size - visible thumb
           'block size-5 rounded-full',

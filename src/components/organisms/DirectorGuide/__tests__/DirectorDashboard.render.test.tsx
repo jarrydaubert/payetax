@@ -1,8 +1,7 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import type { ReactNode } from 'react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { trackGuideReset } from '@/lib/directorGuideAnalytics';
 import { useDirectorGuideStore } from '@/store/directorGuideStore';
-import { DIRECTOR_EDUCATION_COLLAPSED_STORAGE_KEY, DirectorDashboard } from '../DirectorDashboard';
+import { DirectorDashboard } from '../DirectorDashboard';
 
 jest.mock('@/lib/directorGuideAnalytics', () => ({
   trackGuideReset: jest.fn(),
@@ -23,50 +22,14 @@ jest.mock('@/components/molecules/DirectorGuide/calculator', () => ({
 }));
 
 jest.mock('@/components/molecules/DirectorGuide/dashboard', () => ({
-  DashboardLayout: ({
-    sidebar,
-    inputs,
-    main,
-    education,
-    educationCollapsed,
-    onToggleEducation,
-  }: {
-    sidebar: ReactNode;
-    inputs: ReactNode;
-    main: ReactNode;
-    education: ReactNode;
-    educationCollapsed?: boolean;
-    onToggleEducation?: () => void;
-  }) => (
-    <div>
-      {sidebar}
-      {inputs}
-      <div data-testid='education-collapsed'>{String(Boolean(educationCollapsed))}</div>
-      {onToggleEducation && (
-        <button type='button' onClick={onToggleEducation}>
-          Toggle Education
-        </button>
-      )}
-      {main}
-      {education}
-    </div>
-  ),
   DetailCards: () => <div>Detail Cards</div>,
-  EducationPanel: () => <div>Education Panel</div>,
+  DirectorWarnings: () => <div>Education Panel</div>,
   InputsPanel: ({ onReset }: { onReset: () => void }) => (
     <button type='button' onClick={onReset}>
       Inputs Panel
     </button>
   ),
   RecommendationHero: () => <div>Recommendation Hero</div>,
-  SidebarNav: ({ onEmailResults }: { onEmailResults?: () => void }) => (
-    <div>
-      Sidebar
-      <button type='button' onClick={onEmailResults} disabled={!onEmailResults}>
-        Sidebar Email Results
-      </button>
-    </div>
-  ),
   SummaryCards: () => <div>Summary Cards</div>,
   SurvivalModePanel: () => <div data-testid='director-survival-mode'>Survival Mode</div>,
 }));
@@ -254,9 +217,9 @@ describe('DirectorDashboard (normal mode)', () => {
 
     render(<DirectorDashboard />);
     const drawPanel = () =>
-      screen.queryByRole('heading', { name: 'Monthly Draw Estimate' })?.parentElement ?? null;
+      screen.queryByRole('heading', { name: 'Estimated draw this month' })?.parentElement ?? null;
     const drawAmount = () =>
-      screen.getByText('Estimated draw this month', { exact: true }).nextElementSibling;
+      screen.getByRole('heading', { name: 'Estimated draw this month' }).nextElementSibling;
     // The £5,700 buffer leaves £2,300 after the baseline's £3,000 reserve.
     expect(drawAmount()).toHaveTextContent(/^£2,300$/);
     expect(screen.getByText('£5,700')).toBeInTheDocument();
@@ -290,7 +253,7 @@ describe('DirectorDashboard (normal mode)', () => {
 
     act(() => useDirectorGuideStore.getState().setCashInBank(12000));
     expect(
-      screen.queryByRole('heading', { name: 'Monthly Draw Estimate' }),
+      screen.queryByRole('heading', { name: 'Estimated draw this month' }),
     ).not.toBeInTheDocument();
   });
 
@@ -307,12 +270,11 @@ describe('DirectorDashboard (normal mode)', () => {
     const expectResultAndEmailAvailable = () => {
       expect(screen.getByText('Summary Cards')).toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Email My Results' })).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: 'Sidebar Email Results' })).toBeEnabled();
     };
     const expectResultAndEmailRemoved = () => {
       expect(screen.queryByText('Summary Cards')).not.toBeInTheDocument();
       expect(screen.queryByRole('button', { name: 'Email My Results' })).not.toBeInTheDocument();
-      expect(screen.getByRole('button', { name: 'Sidebar Email Results' })).toBeDisabled();
+
       expect(useDirectorGuideStore.getState().strategyComparison).not.toBeNull();
     };
 
@@ -352,7 +314,7 @@ describe('DirectorDashboard (normal mode)', () => {
       );
 
       expectResultAndEmailRemoved();
-      expect(screen.getByRole('status')).toHaveTextContent(
+      expect(screen.getByTestId('director-results-paused')).toHaveTextContent(
         /Results are paused until every amount is valid/,
       );
     });
@@ -369,18 +331,19 @@ describe('DirectorDashboard (normal mode)', () => {
     });
   });
 
-  it('shows the empty state when no comparison exists', () => {
+  it('shows the calculator and four shortcuts before any comparison', () => {
     render(<DirectorDashboard />);
-    expect(
-      screen.getByText(/Enter your numbers to compare director pay options/i),
-    ).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Open Calculator/i })).toBeInTheDocument();
-    expect(screen.getByText(/On mobile, tap the calculator button/i)).toBeInTheDocument();
-    expect(screen.getByText(/Enter revenue before expenses, not profit/)).toBeInTheDocument();
-    expect(screen.getByText('1. Revenue or contract income')).toBeInTheDocument();
-    expect(
-      screen.getByText(/Exclude director salary and employer NI modelled in the comparison/),
-    ).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Director calculator' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Compare my pay' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Plan company cash' })).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Tax and deadlines' })).toHaveAttribute(
+      'href',
+      '#director-deadlines',
+    );
+    expect(screen.getByRole('link', { name: 'Check my figures' })).toHaveAttribute(
+      'href',
+      '#director-records',
+    );
   });
 
   it('tracks one reset event for one reset click', () => {
@@ -400,31 +363,5 @@ describe('DirectorDashboard (normal mode)', () => {
 
     expect(trackGuideReset).toHaveBeenCalledTimes(1);
     expect(useDirectorGuideStore.getState().formData.revenue).toBeUndefined();
-  });
-
-  it('restores learn panel collapse preference from localStorage', async () => {
-    localStorage.setItem(DIRECTOR_EDUCATION_COLLAPSED_STORAGE_KEY, 'false');
-
-    render(<DirectorDashboard />);
-
-    await waitFor(() => {
-      expect(screen.getByTestId('education-collapsed')).toHaveTextContent('false');
-    });
-  });
-
-  it('persists learn panel collapse preference when toggled', async () => {
-    localStorage.setItem(DIRECTOR_EDUCATION_COLLAPSED_STORAGE_KEY, 'false');
-
-    render(<DirectorDashboard />);
-
-    await waitFor(() => {
-      expect(screen.getByTestId('education-collapsed')).toHaveTextContent('false');
-    });
-
-    fireEvent.click(screen.getByRole('button', { name: 'Toggle Education' }));
-
-    await waitFor(() => {
-      expect(localStorage.getItem(DIRECTOR_EDUCATION_COLLAPSED_STORAGE_KEY)).toBe('true');
-    });
   });
 });
