@@ -33,9 +33,8 @@ export default function OfflinePage() {
             version of PayeTax.
           </p>
           <p className='mt-3'>
-            If you turned on <strong>Remember figures on this device</strong>, your browser can
-            refill your inputs. After a reload, select <strong>Calculate</strong> to generate your
-            results again.
+            Calculators keep figures in memory while you use the page. After a reload, enter your
+            figures again and select <strong>Calculate</strong>.
           </p>
         </>
       }

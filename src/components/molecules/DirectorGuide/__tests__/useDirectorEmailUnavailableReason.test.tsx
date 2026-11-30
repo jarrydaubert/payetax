@@ -1,5 +1,4 @@
 import { act, renderHook } from '@testing-library/react';
-import { rememberFigures } from '@/lib/figureStorage';
 import { CURRENT_TAX_YEAR, TAX_RATES } from '@/lib/tax';
 import { type DirectorFormData, useDirectorGuideStore } from '@/store/directorGuideStore';
 import { useDirectorEmailUnavailableReason } from '../useDirectorEmailUnavailableReason';
@@ -15,7 +14,7 @@ function calculateCurrent() {
 
 describe('Director email interim guard', () => {
   beforeEach(() => {
-    useDirectorGuideStore.getState().clearStaleState();
+    useDirectorGuideStore.getState().reset();
     const state = useDirectorGuideStore.getState();
     state.setRegion('rUK');
     state.setRevenue(100000);
@@ -192,22 +191,5 @@ describe('Director email interim guard', () => {
     expect(result.current).toMatch(/Calculate a current scenario/);
     act(() => useDirectorGuideStore.setState({ error: 'Calculation failed' }));
     expect(result.current).toMatch(/Calculate a current scenario/);
-  });
-
-  it('does not persist the calculation reference or objective', () => {
-    rememberFigures();
-    calculateCurrent();
-    const state = useDirectorGuideStore.getState();
-    state.setObjective('minimizeNI');
-    state.calculate();
-    const saved = JSON.parse(localStorage.getItem('director-guide-storage') ?? '{}').state;
-    expect(saved).not.toHaveProperty('calculatedFormData');
-    expect(saved).not.toHaveProperty('calculatedStrategy');
-    expect(saved).not.toHaveProperty('calculatedExploration');
-    expect(saved).not.toHaveProperty('objective');
-    useDirectorGuideStore.getState().clearStaleState();
-    expect(useDirectorGuideStore.getState().calculatedFormData).toBeNull();
-    expect(useDirectorGuideStore.getState().calculatedStrategy).toBeNull();
-    expect(useDirectorGuideStore.getState().objective).toBe('maximizeTakeHome');
   });
 });

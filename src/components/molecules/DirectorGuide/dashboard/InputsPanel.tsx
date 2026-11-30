@@ -118,7 +118,6 @@ export function InputsPanel({ onReset, onCalculate, currentPayRef, className }: 
     mode: formData.mode,
     region: formData.region,
     revenue: formData.revenue,
-    includesVat: formData.includesVat,
     accountingPeriodEnd: formData.accountingPeriodEnd,
 
     expenses: formData.expenses,
@@ -151,11 +150,6 @@ export function InputsPanel({ onReset, onCalculate, currentPayRef, className }: 
   const revenueBasis = (
     <div id={revenueBasisId} className='space-y-1 text-xs text-muted-foreground'>
       <p>{DIRECTOR_REVENUE_BASIS}</p>
-      {formData.includesVat && (
-        <p>
-          Your saved figures were marked as including VAT. Check this amount before calculating.
-        </p>
-      )}
     </div>
   );
 

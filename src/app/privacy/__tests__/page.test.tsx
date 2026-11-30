@@ -7,10 +7,9 @@ describe('PrivacyPage', () => {
 
     expect(screen.getByText('Your Figures, Calculated')).toBeInTheDocument();
     expect(screen.getByText('In Your Browser')).toBeInTheDocument();
-    expect(screen.getByText('Last updated: 9 November 2026')).toBeInTheDocument();
-    expect(screen.getByText('tax-calculator-storage')).toBeInTheDocument();
-    expect(screen.getByText('director-guide-storage')).toBeInTheDocument();
-    expect(screen.getByText(/remembered only with explicit opt-in/)).toBeInTheDocument();
+    expect(screen.getByText('Last updated: 30 November 2026')).toBeInTheDocument();
+    expect(screen.getByText('Historical calculator storage')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Remove previously saved figures' })).toBeEnabled();
   });
 
   it('renders the formal UK GDPR policy sections', () => {

@@ -222,18 +222,26 @@ describe('/api/send-director-results POST', () => {
     expect(mockCaptureOperationalFailure).not.toHaveBeenCalled();
   });
 
-  it('sends the email when inputs are valid', async () => {
-    sendResultsEmailMock.mockResolvedValue({ ok: true });
-    const POST = await loadRoute({ BREVO_API_KEY: 'test' });
-    const request = buildRequest(validPayload, { origin: 'https://payetax.co.uk' });
-    const response = await POST(request);
-    const json = await response.json();
+  it.each([false, true])(
+    'sends valid requests with the VAT flag set to %s',
+    async (includesVat) => {
+      const POST = await loadRoute({ BREVO_API_KEY: 'test' });
+      const request = buildRequest(
+        { ...validPayload, input: { ...validPayload.input, includesVat } },
+        { origin: 'https://payetax.co.uk' },
+      );
+      const response = await POST(request);
+      const json = await response.json();
 
-    expect(response.status).toBe(200);
-    expect(json).toEqual({ success: true });
-    expect(sendResultsEmailMock).toHaveBeenCalledTimes(1);
-    expect(mockCaptureOperationalFailure).not.toHaveBeenCalled();
-  });
+      expect(response.status).toBe(200);
+      expect(json).toEqual({ success: true });
+      expect(sendResultsEmailMock).toHaveBeenCalledTimes(1);
+      expect(sendResultsEmailMock).toHaveBeenCalledWith(
+        expect.objectContaining({ input: expect.objectContaining({ includesVat }) }),
+      );
+      expect(mockCaptureOperationalFailure).not.toHaveBeenCalled();
+    },
+  );
 
   it('returns 500 when outbound email delivery fails', async () => {
     sendResultsEmailMock.mockResolvedValue({ ok: false, reason: 'delivery_failed' });

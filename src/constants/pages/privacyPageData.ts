@@ -24,8 +24,8 @@ import { SITE_CONTACT_EMAIL } from '@/constants/contact';
 import type { FeatureSchema } from '@/lib/validation/pageDataValidation';
 
 /** Update whenever the privacy policy materially changes. */
-export const PRIVACY_LAST_UPDATED_ISO = '2026-11-09';
-export const PRIVACY_LAST_UPDATED = '9 November 2026';
+export const PRIVACY_LAST_UPDATED_ISO = '2026-11-30';
+export const PRIVACY_LAST_UPDATED = '30 November 2026';
 
 /** Controller contact email (matches the address used on the compliance page). */
 export const PRIVACY_CONTACT_EMAIL = SITE_CONTACT_EMAIL;
@@ -54,9 +54,9 @@ export const PRIVACY_PRINCIPLES = [
   },
   {
     icon: Database,
-    title: 'Figures Remembered On Your Device',
+    title: 'Figures Stay in Memory',
     description:
-      'Your browser remembers PAYE and Director inputs only when you turn on Remember figures on this device. It is off by default, including on shared devices. We do not keep a calculations database. Emailing results creates copies with the email provider and in the recipient’s mailbox.',
+      'PAYE and Director figures stay in memory while you use the page. Reloading starts with fresh inputs. We do not keep a calculations database. Emailing results creates copies with the email provider and in the recipient’s mailbox.',
     gradient: {
       icon: 'text-accent',
     },
@@ -115,7 +115,7 @@ export const PRIVACY_DATA_FLOW: DataFlowCard[] = [
     iconColor: 'bg-primary',
     title: 'Your Device',
     description:
-      'Calculations happen here. Remembering inputs is optional and off by default. Clear figures and saved data clears current figures, results and saved inputs across PAYE and Director without changing analytics preferences. If storage is blocked, use browser settings to remove any remaining saved data.',
+      'Calculations happen in your browser. Inputs and results stay in memory while you use the page.',
   },
   {
     icon: Globe,
@@ -152,7 +152,7 @@ export const PRIVACY_DATA_CATEGORIES: PrivacyDataCategory[] = [
     purpose: 'Produce your tax breakdown in your browser',
     lawfulBasis: 'Not collected by us — processed locally on your device',
     retention:
-      'Kept in memory unless you opt in to remembering on this device; clear figures at either calculator to remove current and saved figures without changing analytics preferences',
+      'Kept in memory while you use the page. Earlier saved inputs may remain in the browser or installed app that saved them until removed.',
   },
   {
     category: 'Emailed results',
@@ -258,27 +258,12 @@ export interface PrivacyStorageItem {
 
 export const PRIVACY_STORAGE_INVENTORY: PrivacyStorageItem[] = [
   {
-    name: 'payetax-remember-figures',
-    type: 'localStorage (remembering preference)',
+    name: 'Historical calculator storage',
+    type: 'localStorage (older versions)',
     purpose:
-      'Records explicit opt-in or opt-out for both calculators, separately from analytics consent; contains no financial figures',
-    duration: 'Until site data is cleared or the preference is changed',
-  },
-  {
-    name: 'tax-calculator-storage',
-    type: 'localStorage (calculator inputs)',
-    purpose:
-      'With explicit opt-in, remembers PAYE inputs, including salary, tax code, pension, loan and allowance answers, on this device',
+      'Older versions could save PAYE inputs, Director inputs and a selected strategy, and the shared preference for remembering figures.',
     duration:
-      'Removed on clear-data or opt-out, or when the app next checks an expired 30-day snapshot or tax-year rollover. No background deletion while the site is closed',
-  },
-  {
-    name: 'director-guide-storage',
-    type: 'localStorage (calculator inputs)',
-    purpose:
-      'With explicit opt-in, remembers Director company/personal inputs and the selected strategy on this device',
-    duration:
-      'Removed on clear-data or opt-out, or when the app next checks an expired 7-day snapshot or tax-year rollover. No background deletion while the site is closed',
+      'Can remain in the browser or installed app that saved it until removed. Use the removal action above.',
   },
   {
     name: 'taxTrapAlertDismissed',

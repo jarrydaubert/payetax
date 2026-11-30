@@ -132,7 +132,7 @@ case whose exact £4.60 result must remain £4.60.
 These are regression obligations, not a second backlog:
 
 - Amount entry preserves pounds/pence; rejected text stays visible with an associated error.
-  Pension-unit changes cannot silently reinterpret amounts or bypass invalid restored values.
+  Pension-unit changes cannot silently reinterpret amounts or bypass invalid typed values.
 - Main PAYE input edits leave the last submitted figures and their labels in place. Calculate and
   Email Results validate the latest inputs and publish a successful calculation together with its
   comparison and labels. Email Results reuses an unchanged calculation and sends the submitted
@@ -141,7 +141,7 @@ These are regression obligations, not a second backlog:
   returns the inputs to their defaults and clears the results.
 - Pension suggestions add to the existing annual contribution, convert back to the selected pay
   period and round up to a penny without adding a penny to exact values. Applying changes input
-  only and requires Calculate. Preserve parser/storage and exact-penny regressions.
+  only and requires Calculate. Preserve parser and exact-penny regressions.
 - Preserve five desktop summary cards, forward/reverse focus clear of the fixed header, deliberate
   What-if scrolling and readable seven-column normal tables when enabled. Yearly, Monthly,
   Weekly, Daily and Hourly are selected by default; Fortnightly and 4-Weekly remain available.
@@ -154,15 +154,14 @@ These are regression obligations, not a second backlog:
   eligible; changed, stale, failed or divergent scenarios cannot send, including already-open
   dialogs and same-task edits. Do not bypass a mismatch because controls cannot reproduce a
   recommendation. The client safeguard is not a server security boundary or full active export.
-- Financial inputs are session-only by default. A shared explicit remembering opt-in covers PAYE
-  and Director; legacy snapshots stay quarantined until restore-or-clear. Clear-data and opt-out
-  clear both stores and results without changing analytics preferences. Recheck authority before
-  writes and on cross-tab/lifecycle events; remove expired snapshots when the app is active.
-  Blocked storage can prevent physical erasure and must be reported, never silently treated as success.
-- Preserve financial-telemetry exclusions, sanitised URL boundaries, opt-in GA4 and its withdrawal/
-  expiry/cross-tab lifecycle. Do not treat browser expiry guards as physical storage erasure or
-  claim opt-in remembering without checking its implementation. Provider history needs separate
-  deletion evidence; a prospective code fix does not erase it.
+- PAYE and Director keep financial inputs and results in memory for the current page session.
+  Reloading starts fresh. The Privacy page offers an explicit action to remove the three
+  historical storage keys for this browser or installed app. Older open tabs can reset when
+  the keys are removed, so the action asks users to finish or close those tabs first. Storage
+  restrictions can prevent removal.
+- Preserve financial-telemetry exclusions, sanitised URL boundaries, and opt-in GA4 with
+  withdrawal, expiry and cross-tab handling. Browser data removal leaves provider and mailbox
+  copies of emailed results in place.
 
 Detailed retained acceptance and evidence:
 [calculator integrity](../reports/project-documentation-reconciliation-2026-10-27.md#retained-127-regression-acceptance-criteria),

@@ -58,29 +58,8 @@ describe('CalculatorStore', () => {
       expect(state.input.taxCode).toBe(''); // Empty by default - uses standard allowance
       expect(state.input.isScottish).toBe(false);
       expect(state.results).toBeNull();
-    });
-
-    it('should NOT auto-calculate on init', () => {
-      const { init } = useCalculatorStore.getState();
-
-      // Call init (simulates page load)
-      init();
-
-      const state = useCalculatorStore.getState();
-      // Results should still be null - no auto-calculation
-      expect(state.results).toBeNull();
       expect(state.previousYearResults).toBeNull();
       expect(state.whatIfResults).toBeNull();
-    });
-
-    it('should have empty results state after init', () => {
-      const { init } = useCalculatorStore.getState();
-
-      init();
-
-      const state = useCalculatorStore.getState();
-      expect(state.results).toBeNull();
-      expect(state.previousYearResults).toBeNull();
     });
   });
 

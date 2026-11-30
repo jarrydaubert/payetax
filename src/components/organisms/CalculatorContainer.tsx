@@ -6,8 +6,6 @@ import { Mail, Sparkles } from 'lucide-react';
 import Link from 'next/link';
 import * as React from 'react';
 import { EmailResultsForm } from '@/components/molecules/EmailResultsForm';
-import { LEGACY_RESTORE_SELECTOR } from '@/components/molecules/FigureStorageControls';
-import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import {
   Dialog,
@@ -22,7 +20,6 @@ import { BREAKPOINTS, TIMERS } from '@/constants/ui';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useMotionPreference } from '@/hooks/useMotionPreference';
 import { trackEvent } from '@/lib/analytics';
-import { useFigureStorage } from '@/lib/figureStorage';
 import { roundPensionUpToPence } from '@/lib/pensionOptimizer';
 import { convertAnnualToPeriod } from '@/lib/periodCalculator';
 import {
@@ -75,7 +72,6 @@ function getTaxCodeNotice({ taxCode, region }: { taxCode: string; region: string
 }
 
 export function CalculatorContainer() {
-  const hasLegacyFigures = useFigureStorage((state) => state.legacy);
   const results = useCalculatorResults();
   const { calculatedInput, marginalTaxRate, previousYearResults, inputRevision } =
     useCalculatorStore(
@@ -467,22 +463,6 @@ export function CalculatorContainer() {
           </Link>
         </p>
       </div>
-
-      {hasLegacyFigures && (
-        <div className='order-1 flex flex-wrap items-center gap-x-4 text-sm xl:col-span-2'>
-          <p className='font-medium'>Previously saved figures are waiting.</p>
-          <Button
-            type='button'
-            variant='outline'
-            size='touch'
-            onClick={() =>
-              sectionRef.current?.querySelector<HTMLButtonElement>(LEGACY_RESTORE_SELECTOR)?.focus()
-            }
-          >
-            Review saved figures
-          </Button>
-        </div>
-      )}
 
       {/* Match the desktop DOM sequence to the input-band and sidebar layouts. */}
       {inputsBeforeSummary ? [inputsSection, summarySection] : [summarySection, inputsSection]}

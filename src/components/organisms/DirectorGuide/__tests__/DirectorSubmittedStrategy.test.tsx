@@ -248,7 +248,7 @@ describe('submitted Director strategies (JGF-148)', () => {
       store.calculate();
     });
     expect(result.current.selectedStrategy).toBe('allSalary');
-    act(() => store.clearStaleState());
+    act(() => store.reset());
     expect(useDirectorGuideStore.getState().calculatedStrategy).toBeNull();
 
     act(() => {
@@ -370,13 +370,12 @@ describe('submitted Director exploration (JGF-149)', () => {
     store.setSliderSalary(12570);
     store.setOtherIncome(40000);
     store.setHasOtherPAYEEmployment(true);
-    store.setIncludesVat(true);
     store.setStudentLoanPlans(['plan2']);
     store.setYtdSalary(13000);
     store.calculate();
 
     const { result } = renderHook(useActiveDirectorScenario);
-    // JGF-47's £60,000 profit fixture (PR #209), with separate PAYE and warning-only VAT.
+    // JGF-47's £60,000 profit fixture (PR #209), with separate PAYE.
     expect(result.current.activeScenario).toMatchObject({
       salary: 12570,
       dividends: 37498.54,
