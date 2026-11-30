@@ -8,7 +8,7 @@
  * It handles all calculator inputs, results, and provides actions to update and calculate taxes.
  *
  * Features:
- * - Persistent state across browser sessions
+ * - In-memory state for the current calculator session
  * - Redux DevTools integration for debugging
  * - Type-safe actions and state
  * - Centralized tax calculation logic
@@ -23,12 +23,11 @@
  * - Input changes update store immediately
  * - Calculations are triggered manually via calculate() action
  * - Results are retained until another successful calculation or Reset
- * - Only draft inputs are persisted when figure storage is enabled
  */
 
 import { z } from 'zod';
 import { create } from 'zustand';
-import { createJSONStorage, devtools, persist } from 'zustand/middleware';
+import { devtools } from 'zustand/middleware';
 import {
   type NICategory,
   type PayPeriod,
@@ -45,9 +44,6 @@ import {
   PensionContributionTypeSchema,
   WhatIfTypeSchema,
 } from '@/lib/calculatorValidation';
-import { parseCurrencyInput } from '@/lib/currencyInput';
-import { figureStorage, registerFigureStore } from '@/lib/figureStorage';
-import { reachedStatePensionAgeFromLegacyAge } from '@/lib/legacyStatePensionAge';
 import {
   addBreadcrumb,
   type CalculationAnomalyCode,
@@ -142,9 +138,6 @@ const PARTNER_GROSS_WAGE_INPUT_SCHEMA = z
   .max(10_000_000, 'Partner wage exceeds maximum')
   .finite('Partner wage must be a valid number');
 
-/** Remembered figures saved before JGF-21 may still carry a representative age. */
-const LEGACY_PERSISTED_AGE_SCHEMA = z.number().int().min(0).max(120);
-
 const PENSION_PERCENT_INPUT_SCHEMA = z
   .number()
   .min(0, 'Pension contribution must be positive')
@@ -210,13 +203,13 @@ interface CalculatorState {
   input: CalculatorInput;
 
   /**
-   * Rejected amount text by field (not persisted). While a field the calculation uses holds
+   * Rejected amount text by field. While a field the calculation uses holds
    * rejected text, calculation is refused.
    */
   inputErrors: CalculatorInputErrors;
 
   /**
-   * Incremented by Reset (not persisted). Amount fields discard any draft text, error and
+   * Incremented by Reset. Amount fields discard any draft text, error and
    * reported state when it changes, including a field that is focused mid-edit.
    */
   inputRevision: number;
@@ -262,7 +255,6 @@ interface CalculatorState {
   // Calculation actions
   calculate: (options?: { reuseCurrent?: boolean }) => string | undefined;
   reset: () => void;
-  init: () => void;
 
   // What If actions
   toggleWhatIf: () => void;
@@ -486,7 +478,7 @@ const defaultInput: CalculatorInput = {
   incomeSources: [],
 };
 
-const PersistedIncomeSourceSchema = z
+const CalculatorIncomeSourceSchema = z
   .object({
     id: z.string().min(1),
     type: z.enum(INCOME_SOURCE_TYPES),
@@ -516,25 +508,9 @@ const CalculatorInputPartialSchema = z
     niCategory: NICategorySchema.optional(),
     hoursPerWeek: HOURS_PER_WEEK_INPUT_SCHEMA.optional(),
     allowancesDeductions: ALLOWANCES_DEDUCTIONS_INPUT_SCHEMA.optional(),
-    incomeSources: z.array(PersistedIncomeSourceSchema).max(10).optional(),
+    incomeSources: z.array(CalculatorIncomeSourceSchema).max(10).optional(),
   })
   .strict();
-
-const PersistedCalculatorStoreSchema = z
-  .object({
-    // Preserve invalid saved pension numbers for correction, rather than discarding the form.
-    input: CalculatorInputPartialSchema.extend({
-      pensionContribution: z.number().optional(),
-      age: LEGACY_PERSISTED_AGE_SCHEMA.optional(),
-    }).optional(),
-    _savedAt: z.number().int().positive().optional(),
-    _taxYear: z.string().optional(),
-  })
-  .passthrough();
-
-function persistedCalculatorFigures({ input }: CalculatorState) {
-  return { input, _savedAt: Date.now(), _taxYear: input.taxYear };
-}
 
 /** The draft may be committed again with the same values, including fresh option arrays. */
 export function isSubmittedCalculatorInput(
@@ -546,813 +522,718 @@ export function isSubmittedCalculatorInput(
 
 // Create the calculator store
 export const useCalculatorStore = create<CalculatorState>()(
-  devtools(
-    persist(
-      (set, get) => ({
-        // Initial state
-        input: { ...defaultInput },
-        inputErrors: {},
-        inputRevision: 0,
-        results: null,
+  devtools((set, get) => ({
+    // Initial state
+    input: { ...defaultInput },
+    inputErrors: {},
+    inputRevision: 0,
+    results: null,
+    calculatedInput: null,
+    marginalTaxRate: null,
+    previousYearResults: null,
+
+    // What If state
+    whatIf: {
+      enabled: false,
+      type: 'percentage',
+      value: 10,
+    },
+    whatIfResults: null,
+
+    // Input actions
+    setSalary: (salary) => {
+      const validated = SALARY_INPUT_SCHEMA.safeParse(salary);
+
+      if (!validated.success) {
+        return;
+      }
+
+      addBreadcrumb('calculator-input', {
+        message: 'Salary updated',
+        level: 'info',
+      });
+
+      set((state) => ({
+        input: { ...state.input, salary: validated.data },
+      }));
+    },
+    setPayPeriod: (payPeriod) => {
+      const validated = PAY_PERIOD_INPUT_SCHEMA.safeParse(payPeriod);
+
+      if (!validated.success) {
+        logCalculatorWarning(
+          '[Calculator] Invalid pay period:',
+          validated.error.issues[0]?.message ?? 'Validation failed',
+        );
+        return;
+      }
+
+      set((state) => ({
+        input: { ...state.input, payPeriod: validated.data },
+      }));
+    },
+    setTaxYear: (taxYear) => {
+      const validated = TAX_YEAR_INPUT_SCHEMA.safeParse(taxYear);
+
+      if (!validated.success) {
+        logCalculatorWarning(
+          '[Calculator] Invalid tax year:',
+          validated.error.issues[0]?.message ?? 'Validation failed',
+        );
+        return;
+      }
+
+      const normalized = parseSupportedTaxYear(validated.data);
+      if (!normalized) {
+        logCalculatorWarning('[Calculator] Unsupported tax year:', validated.data);
+        return;
+      }
+
+      set((state) => ({ input: { ...state.input, taxYear: normalized } }));
+    },
+    setTaxCode: (taxCode) => {
+      // Validate tax code format (allow empty for default)
+      if (taxCode.trim() === '') {
+        set((state) => ({ input: { ...state.input, taxCode: '' } }));
+        return;
+      }
+
+      const normalizedTaxCode = normalizeTaxCode(taxCode, 'edit');
+      if (!isTaxCodeEditCandidate(normalizedTaxCode)) {
+        // Invalid tax code - just log and don't update state
+        // This is expected user behavior, not an error
+        logCalculatorWarning('[Calculator] Invalid tax code:', normalizedTaxCode);
+        return;
+      }
+
+      set((state) => ({
+        input: { ...state.input, taxCode: normalizedTaxCode },
+      }));
+    },
+    setRegion: (region) => {
+      const validated = REGION_INPUT_SCHEMA.safeParse(region);
+
+      if (!validated.success) {
+        logCalculatorWarning(
+          '[Calculator] Invalid region:',
+          validated.error.issues[0]?.message ?? 'Validation failed',
+        );
+        return;
+      }
+
+      set((state) => ({
+        input: {
+          ...state.input,
+          region: validated.data,
+          isScottish: validated.data === 'Scotland',
+        },
+      }));
+    },
+    setIsScottish: (isScottish) => {
+      // Validate boolean using extracted schema
+      const validated = BooleanSchema.safeParse(isScottish);
+
+      if (!validated.success) {
+        logCalculatorWarning(
+          '[Calculator] Invalid isScottish:',
+          validated.error.issues[0]?.message ?? 'Validation failed',
+        );
+        return;
+      }
+
+      // Keep region and isScottish in sync to prevent impossible states
+      set((state) => ({
+        input: {
+          ...state.input,
+          isScottish: validated.data,
+          region: validated.data
+            ? 'Scotland'
+            : state.input.region === 'Scotland'
+              ? 'England'
+              : state.input.region,
+        },
+      }));
+    },
+    setIsMarried: (isMarried) => {
+      // Validate boolean using extracted schema
+      const validated = BooleanSchema.safeParse(isMarried);
+
+      if (!validated.success) {
+        logCalculatorWarning(
+          '[Calculator] Invalid isMarried:',
+          validated.error.issues[0]?.message ?? 'Validation failed',
+        );
+        return;
+      }
+
+      set((state) => {
+        if (validated.data) return { input: { ...state.input, isMarried: true } };
+        // The partner wage field is hidden once unmarried: discard its rejected text so it can
+        // never reappear, blocking, beside results calculated without it.
+        const { partnerGrossWage: _hidden, ...inputErrors } = state.inputErrors;
+        return { input: { ...state.input, isMarried: false }, inputErrors };
+      });
+    },
+    setPartnerGrossWage: (partnerGrossWage) => {
+      // Validate partner wage
+      const validated = PARTNER_GROSS_WAGE_INPUT_SCHEMA.safeParse(partnerGrossWage);
+
+      if (!validated.success) {
+        logCalculatorWarning(
+          '[Calculator] Invalid partner wage:',
+          validated.error.issues[0]?.message ?? 'Validation failed',
+        );
+        return;
+      }
+      set((state) => ({
+        input: { ...state.input, partnerGrossWage: validated.data },
+      }));
+    },
+    setIsBlind: (isBlind) => {
+      // Validate boolean using extracted schema
+      const validated = BooleanSchema.safeParse(isBlind);
+
+      if (!validated.success) {
+        logCalculatorWarning(
+          '[Calculator] Invalid isBlind:',
+          validated.error.issues[0]?.message ?? 'Validation failed',
+        );
+        return;
+      }
+
+      set((state) => ({
+        input: { ...state.input, isBlind: validated.data },
+      }));
+    },
+    setReachedStatePensionAge: (reached) => {
+      const validated = BooleanSchema.safeParse(reached);
+
+      if (!validated.success) {
+        logCalculatorWarning(
+          '[Calculator] Invalid reachedStatePensionAge:',
+          validated.error.issues[0]?.message ?? 'Validation failed',
+        );
+        return;
+      }
+
+      set((state) => ({
+        input: { ...state.input, reachedStatePensionAge: validated.data },
+      }));
+    },
+    setPayNoNI: (payNoNI) => {
+      // Validate boolean using extracted schema
+      const validated = BooleanSchema.safeParse(payNoNI);
+
+      if (!validated.success) {
+        logCalculatorWarning(
+          '[Calculator] Invalid payNoNI:',
+          validated.error.issues[0]?.message ?? 'Validation failed',
+        );
+        return;
+      }
+
+      set((state) => ({
+        input: { ...state.input, payNoNI: validated.data },
+      }));
+    },
+    setPensionContribution: (pensionContribution) => {
+      const { input } = get();
+
+      // Validate based on contribution type
+      const schema =
+        input.pensionContributionType === 'percentage'
+          ? PENSION_PERCENT_INPUT_SCHEMA
+          : PENSION_AMOUNT_INPUT_SCHEMA;
+
+      const validated = schema.safeParse(pensionContribution);
+
+      if (!validated.success) {
+        logCalculatorWarning(
+          '[Calculator] Invalid pension contribution:',
+          validated.error.issues[0]?.message ?? 'Validation failed',
+        );
+        return;
+      }
+
+      set((state) => {
+        const { pensionContribution: _corrected, ...inputErrors } = state.inputErrors;
+        return {
+          input: { ...state.input, pensionContribution: validated.data },
+          inputErrors,
+        };
+      });
+    },
+    setPensionContributionType: (pensionContributionType) => {
+      // Validate pension type using extracted schema
+      const validated = PensionContributionTypeSchema.safeParse(pensionContributionType);
+
+      if (!validated.success) {
+        logCalculatorWarning(
+          '[Calculator] Invalid pension contribution type:',
+          validated.error.issues[0]?.message ?? 'Validation failed',
+        );
+        return;
+      }
+
+      set((state) => {
+        if (state.input.pensionContributionType === validated.data) return state;
+        const { pensionContribution: _cleared, ...inputErrors } = state.inputErrors;
+        return {
+          input: {
+            ...state.input,
+            pensionContributionType: validated.data,
+            pensionContribution: 0,
+          },
+          inputErrors,
+        };
+      });
+    },
+    setStudentLoanPlans: (studentLoanPlans) => {
+      // Validate student loan plans - either 'none' or array of valid plans
+      const validated = STUDENT_LOAN_SELECTION_SCHEMA.safeParse(studentLoanPlans);
+
+      if (!validated.success) {
+        logCalculatorWarning(
+          '[Calculator] Invalid student loan plans:',
+          validated.error.issues[0]?.message ?? 'Validation failed',
+        );
+        return;
+      }
+
+      set((state) => ({
+        input: { ...state.input, studentLoanPlans: validated.data },
+      }));
+    },
+    toggleStudentLoan: (plan) => {
+      // Validate plan
+      const planValidated = STUDENT_LOAN_PLAN_SCHEMA.safeParse(plan);
+
+      if (!planValidated.success) {
+        logCalculatorWarning(
+          '[Calculator] Invalid student loan plan:',
+          planValidated.error.issues[0]?.message ?? 'Validation failed',
+        );
+        return;
+      }
+
+      set((state) => {
+        const currentPlans = state.input.studentLoanPlans;
+
+        // If 'none', initialize with this plan
+        if (currentPlans === 'none') {
+          return { input: { ...state.input, studentLoanPlans: [planValidated.data] } };
+        }
+
+        // Toggle plan in array
+        const plansArray = currentPlans as StudentLoanPlan[];
+        const hasplan = plansArray.includes(planValidated.data);
+
+        if (hasplan) {
+          // Remove plan
+          const newPlans = plansArray.filter((p) => p !== planValidated.data);
+          return {
+            input: {
+              ...state.input,
+              studentLoanPlans: newPlans.length === 0 ? 'none' : newPlans,
+            },
+          };
+        }
+
+        // Add plan (max 2)
+        if (plansArray.length >= 2) {
+          logCalculatorWarning('[Calculator] Maximum 2 student loans allowed');
+          return state;
+        }
+
+        if (
+          planValidated.data !== 'postgrad' &&
+          plansArray.some((existingPlan) => existingPlan !== 'postgrad')
+        ) {
+          logCalculatorWarning('[Calculator] Select only one undergraduate student loan plan');
+          return state;
+        }
+
+        return {
+          input: { ...state.input, studentLoanPlans: [...plansArray, planValidated.data] },
+        };
+      });
+    },
+    setNiCategory: (niCategory) => {
+      // Validate NI category using extracted schema
+      const validated = NICategorySchema.safeParse(niCategory);
+
+      if (!validated.success) {
+        logCalculatorWarning(
+          '[Calculator] Invalid NI category:',
+          validated.error.issues[0]?.message ?? 'Validation failed',
+        );
+        return;
+      }
+
+      set((state) => ({
+        input: { ...state.input, niCategory: validated.data },
+      }));
+    },
+    setHoursPerWeek: (hoursPerWeek) => {
+      // Validate hours per week
+      const validated = HOURS_PER_WEEK_INPUT_SCHEMA.safeParse(hoursPerWeek);
+
+      if (!validated.success) {
+        logCalculatorWarning(
+          '[Calculator] Invalid hours per week:',
+          validated.error.issues[0]?.message ?? 'Validation failed',
+        );
+        return;
+      }
+      set((state) => ({
+        input: { ...state.input, hoursPerWeek: validated.data },
+      }));
+    },
+    setAllowancesDeductions: (allowancesDeductions) => {
+      // Validate allowances/deductions
+      const validated = ALLOWANCES_DEDUCTIONS_INPUT_SCHEMA.safeParse(allowancesDeductions);
+
+      if (!validated.success) {
+        logCalculatorWarning(
+          '[Calculator] Invalid allowances/deductions:',
+          validated.error.issues[0]?.message ?? 'Validation failed',
+        );
+        return;
+      }
+      set((state) => ({
+        input: { ...state.input, allowancesDeductions: validated.data },
+      }));
+    },
+    setInput: (partial) => {
+      const validated = CalculatorInputPartialSchema.safeParse(partial);
+      if (!validated.success) {
+        logCalculatorWarning(
+          '[Calculator] Invalid setInput payload:',
+          validated.error.issues[0]?.message ?? 'Validation failed',
+        );
+        return;
+      }
+
+      const { taxYear, ...validatedInput } = validated.data;
+      const nextInput: Partial<CalculatorInput> = { ...validatedInput };
+      if (taxYear) {
+        const normalizedTaxYear = parseSupportedTaxYear(taxYear);
+        if (normalizedTaxYear) {
+          nextInput.taxYear = normalizedTaxYear;
+        }
+      }
+
+      set((state) => ({
+        input: { ...state.input, ...nextInput },
+      }));
+    },
+
+    setInputError: (field, invalid) => {
+      if (invalid) {
+        set((state) => ({ inputErrors: { ...state.inputErrors, [field]: invalid } }));
+        return;
+      }
+      set((state) => {
+        if (!(field in state.inputErrors)) return state;
+        const { [field]: _cleared, ...rest } = state.inputErrors;
+        return { inputErrors: rest };
+      });
+    },
+
+    // Income Sources Management
+    addIncomeSource: () => {
+      // Guard: crypto.randomUUID is only available client-side
+      if (typeof crypto === 'undefined' || typeof crypto.randomUUID !== 'function') {
+        logCalculatorWarning('[Calculator] Cannot add income source during SSR');
+        return;
+      }
+
+      set((state) => ({
+        input: {
+          ...state.input,
+          incomeSources: [
+            ...state.input.incomeSources,
+            {
+              id: crypto.randomUUID(),
+              type: 'pension',
+              amount: 0,
+              period: PERIODS.ANNUALLY,
+            },
+          ],
+        },
+      }));
+    },
+
+    updateIncomeSource: (id, updates) => {
+      // Validate updates using schema
+      const validated = IncomeSourceUpdateSchema.safeParse(updates);
+      if (!validated.success) {
+        logCalculatorWarning(
+          '[Calculator] Invalid income source update:',
+          validated.error.issues[0]?.message ?? 'Validation failed',
+        );
+        return;
+      }
+
+      set((state) => ({
+        input: {
+          ...state.input,
+          incomeSources: state.input.incomeSources.map((source: IncomeSource) =>
+            source.id === id ? { ...source, ...validated.data } : source,
+          ),
+        },
+      }));
+    },
+
+    removeIncomeSource: (id) => {
+      set((state) => {
+        const { [incomeSourceAmountField(id)]: _removed, ...inputErrors } = state.inputErrors;
+        return {
+          inputErrors,
+          input: {
+            ...state.input,
+            incomeSources: state.input.incomeSources.filter(
+              (source: IncomeSource) => source.id !== id,
+            ),
+          },
+        };
+      });
+    },
+
+    // Calculation actions
+    calculate: ({ reuseCurrent = false } = {}) => {
+      const state = get();
+      const [blockingError] = getBlockingInputErrors(state);
+      if (blockingError) return blockingError[1].error;
+
+      const { input, calculatedInput, results: submittedResults } = state;
+      if (reuseCurrent && submittedResults && isSubmittedCalculatorInput(input, calculatedInput)) {
+        return;
+      }
+
+      const transaction = startPerformanceTransaction('calculate-tax', {
+        operation: 'tax_calculation',
+      });
+
+      let stage: 'primary' | 'previous_year' = 'primary';
+      try {
+        // Add breadcrumb
+        addBreadcrumb('calculator', {
+          message: 'Starting tax calculation',
+          level: 'info',
+        });
+
+        // Allow calculations with £0 salary for demonstration purposes
+        if (input.salary < 0) {
+          throw new Error('Salary cannot be negative');
+        }
+
+        // Preserve an empty code so the engine can distinguish its standard
+        // scenario allowance from an explicit HMRC coding instruction.
+        const inputWithNormalizedTaxCode = {
+          ...input,
+          taxCode: input.taxCode.trim(),
+        };
+
+        const pensionSchema =
+          input.pensionContributionType === 'percentage'
+            ? PENSION_PERCENT_INPUT_SCHEMA
+            : PENSION_AMOUNT_INPUT_SCHEMA;
+        const pension = pensionSchema.safeParse(input.pensionContribution);
+        if (!pension.success)
+          throw new Error(pension.error.issues[0]?.message ?? 'Invalid pension contribution');
+        const results = calculateTax(inputWithNormalizedTaxCode);
+        const pensionIssue = getPayePensionInputIssue(inputWithNormalizedTaxCode, results);
+        if (pensionIssue) return pensionIssue;
+
+        const marginalTaxRate = calculateMarginalTaxRate({
+          results,
+          input: inputWithNormalizedTaxCode,
+        });
+
+        const currentYear = Number.parseInt(input.taxYear.split('-')[0] || '', 10);
+        const previousYear = parseSupportedTaxYear(`${currentYear - 1}-${currentYear}`);
+        let previousYearResults: CalculationResults = null;
+        if (previousYear) {
+          stage = 'previous_year';
+          const previousInput = { ...inputWithNormalizedTaxCode, taxYear: previousYear };
+          const comparison = calculateTax(previousInput);
+          if (!getPayePensionInputIssue(previousInput, comparison)) {
+            previousYearResults = comparison;
+          }
+          stage = 'primary';
+        }
+
+        set({
+          results,
+          calculatedInput: input,
+          marginalTaxRate,
+          previousYearResults,
+          whatIfResults: null,
+        });
+        reportCalculationAnomalies(results, 'primary');
+        if (previousYearResults) reportCalculationAnomalies(previousYearResults, 'previous_year');
+
+        // Track successful calculation
+        addBreadcrumb('calculator', {
+          message: 'Tax calculation completed',
+          level: 'info',
+          data: {
+            resultShape: 'annual-periods',
+          },
+        });
+
+        // Count successful use without describing the user's calculation.
+        if (input.salary > 0) {
+          trackCalculatorEvent('calculate');
+          trackCalculatorUsage('paye');
+          trackEvent({
+            action: 'calculator_completed',
+            category: 'funnel',
+            label: 'paye_calculator',
+          });
+        }
+      } catch (error) {
+        console.error(
+          stage === 'previous_year'
+            ? 'Previous-year tax calculation error:'
+            : 'Tax calculation error:',
+          error,
+        );
+        captureCalculatorError(error, { stage });
+        throw error;
+      } finally {
+        transaction?.end();
+      }
+    },
+    reset: () => {
+      set({
         calculatedInput: null,
         marginalTaxRate: null,
+        input: { ...defaultInput },
+        inputErrors: {},
+        inputRevision: get().inputRevision + 1,
+        results: null,
         previousYearResults: null,
-
-        // What If state
         whatIf: {
           enabled: false,
           type: 'percentage',
           value: 10,
         },
         whatIfResults: null,
+      });
+    },
 
-        // Initialize store - no auto-calculation, user must click Calculate
-        // This ensures initial load matches the reset state
-        init: () => {
-          // No-op: Just ensure store is initialized
-          // User must click Calculate button to see results
+    // What If actions
+    toggleWhatIf: () => {
+      const { whatIf, calculateWhatIf } = get();
+      const newEnabled = !whatIf.enabled;
+
+      set({
+        whatIf: { ...whatIf, enabled: newEnabled },
+      });
+
+      // Calculate What If scenario if enabling
+      if (newEnabled) {
+        calculateWhatIf();
+      } else {
+        set({ whatIfResults: null });
+      }
+    },
+
+    setWhatIfType: (type) => {
+      // Validate what-if type using extracted schema
+      const validated = WhatIfTypeSchema.safeParse(type);
+
+      if (!validated.success) {
+        logCalculatorWarning(
+          '[Calculator] Invalid what-if type:',
+          validated.error.issues[0]?.message ?? 'Validation failed',
+        );
+        return;
+      }
+
+      set((state) => ({
+        whatIf: { ...state.whatIf, type: validated.data },
+      }));
+      // Don't auto-calculate - let user click Compare button
+    },
+
+    setWhatIfValue: (value) => {
+      // Validate what-if value
+      const validated = z.number().finite('What-if value must be a valid number').safeParse(value);
+
+      if (!validated.success) {
+        logCalculatorWarning(
+          '[Calculator] Invalid what-if value:',
+          validated.error.issues[0]?.message ?? 'Validation failed',
+        );
+        return;
+      }
+
+      set((state) => ({
+        whatIf: { ...state.whatIf, value: validated.data },
+      }));
+      // Don't auto-calculate - let user click Compare button
+    },
+
+    calculateWhatIf: () => {
+      const { calculatedInput: input, whatIf } = get();
+      if (!input) return;
+
+      const currentSalary = input.salary;
+
+      // Don't calculate if no salary entered
+      if (currentSalary <= 0) {
+        logCalculatorWarning('Cannot calculate What If: No current salary');
+        return;
+      }
+
+      let newSalary: number;
+
+      switch (whatIf.type) {
+        case 'percentage':
+          newSalary = currentSalary * (1 + whatIf.value / 100);
+          break;
+        case 'amount':
+          newSalary = currentSalary + whatIf.value;
+          break;
+        case 'total':
+          newSalary = whatIf.value;
+          break;
+        default:
+          newSalary = currentSalary;
+      }
+
+      newSalary = Math.max(0, newSalary);
+
+      const whatIfInput = { ...input, salary: newSalary };
+      const whatIfResults = calculateTax(whatIfInput);
+      if (getPayePensionInputIssue(whatIfInput, whatIfResults)) {
+        set({ whatIfResults: null });
+        return;
+      }
+
+      set({ whatIfResults });
+      reportCalculationAnomalies(whatIfResults, 'what_if');
+    },
+
+    /**
+     * Clear What If scenario
+     * Resets What If results and returns to normal calculation view
+     */
+    clearWhatIf: () => {
+      set({
+        whatIfResults: null,
+        whatIf: {
+          enabled: false,
+          type: 'percentage',
+          value: 10,
         },
-
-        // Input actions
-        setSalary: (salary) => {
-          const validated = SALARY_INPUT_SCHEMA.safeParse(salary);
-
-          if (!validated.success) {
-            return;
-          }
-
-          addBreadcrumb('calculator-input', {
-            message: 'Salary updated',
-            level: 'info',
-          });
-
-          set((state) => ({
-            input: { ...state.input, salary: validated.data },
-          }));
-        },
-        setPayPeriod: (payPeriod) => {
-          const validated = PAY_PERIOD_INPUT_SCHEMA.safeParse(payPeriod);
-
-          if (!validated.success) {
-            logCalculatorWarning(
-              '[Calculator] Invalid pay period:',
-              validated.error.issues[0]?.message ?? 'Validation failed',
-            );
-            return;
-          }
-
-          set((state) => ({
-            input: { ...state.input, payPeriod: validated.data },
-          }));
-        },
-        setTaxYear: (taxYear) => {
-          const validated = TAX_YEAR_INPUT_SCHEMA.safeParse(taxYear);
-
-          if (!validated.success) {
-            logCalculatorWarning(
-              '[Calculator] Invalid tax year:',
-              validated.error.issues[0]?.message ?? 'Validation failed',
-            );
-            return;
-          }
-
-          const normalized = parseSupportedTaxYear(validated.data);
-          if (!normalized) {
-            logCalculatorWarning('[Calculator] Unsupported tax year:', validated.data);
-            return;
-          }
-
-          set((state) => ({ input: { ...state.input, taxYear: normalized } }));
-        },
-        setTaxCode: (taxCode) => {
-          // Validate tax code format (allow empty for default)
-          if (taxCode.trim() === '') {
-            set((state) => ({ input: { ...state.input, taxCode: '' } }));
-            return;
-          }
-
-          const normalizedTaxCode = normalizeTaxCode(taxCode, 'edit');
-          if (!isTaxCodeEditCandidate(normalizedTaxCode)) {
-            // Invalid tax code - just log and don't update state
-            // This is expected user behavior, not an error
-            logCalculatorWarning('[Calculator] Invalid tax code:', normalizedTaxCode);
-            return;
-          }
-
-          set((state) => ({
-            input: { ...state.input, taxCode: normalizedTaxCode },
-          }));
-        },
-        setRegion: (region) => {
-          const validated = REGION_INPUT_SCHEMA.safeParse(region);
-
-          if (!validated.success) {
-            logCalculatorWarning(
-              '[Calculator] Invalid region:',
-              validated.error.issues[0]?.message ?? 'Validation failed',
-            );
-            return;
-          }
-
-          set((state) => ({
-            input: {
-              ...state.input,
-              region: validated.data,
-              isScottish: validated.data === 'Scotland',
-            },
-          }));
-        },
-        setIsScottish: (isScottish) => {
-          // Validate boolean using extracted schema
-          const validated = BooleanSchema.safeParse(isScottish);
-
-          if (!validated.success) {
-            logCalculatorWarning(
-              '[Calculator] Invalid isScottish:',
-              validated.error.issues[0]?.message ?? 'Validation failed',
-            );
-            return;
-          }
-
-          // Keep region and isScottish in sync to prevent impossible states
-          set((state) => ({
-            input: {
-              ...state.input,
-              isScottish: validated.data,
-              region: validated.data
-                ? 'Scotland'
-                : state.input.region === 'Scotland'
-                  ? 'England'
-                  : state.input.region,
-            },
-          }));
-        },
-        setIsMarried: (isMarried) => {
-          // Validate boolean using extracted schema
-          const validated = BooleanSchema.safeParse(isMarried);
-
-          if (!validated.success) {
-            logCalculatorWarning(
-              '[Calculator] Invalid isMarried:',
-              validated.error.issues[0]?.message ?? 'Validation failed',
-            );
-            return;
-          }
-
-          set((state) => {
-            if (validated.data) return { input: { ...state.input, isMarried: true } };
-            // The partner wage field is hidden once unmarried: discard its rejected text so it can
-            // never reappear, blocking, beside results calculated without it.
-            const { partnerGrossWage: _hidden, ...inputErrors } = state.inputErrors;
-            return { input: { ...state.input, isMarried: false }, inputErrors };
-          });
-        },
-        setPartnerGrossWage: (partnerGrossWage) => {
-          // Validate partner wage
-          const validated = PARTNER_GROSS_WAGE_INPUT_SCHEMA.safeParse(partnerGrossWage);
-
-          if (!validated.success) {
-            logCalculatorWarning(
-              '[Calculator] Invalid partner wage:',
-              validated.error.issues[0]?.message ?? 'Validation failed',
-            );
-            return;
-          }
-          set((state) => ({
-            input: { ...state.input, partnerGrossWage: validated.data },
-          }));
-        },
-        setIsBlind: (isBlind) => {
-          // Validate boolean using extracted schema
-          const validated = BooleanSchema.safeParse(isBlind);
-
-          if (!validated.success) {
-            logCalculatorWarning(
-              '[Calculator] Invalid isBlind:',
-              validated.error.issues[0]?.message ?? 'Validation failed',
-            );
-            return;
-          }
-
-          set((state) => ({
-            input: { ...state.input, isBlind: validated.data },
-          }));
-        },
-        setReachedStatePensionAge: (reached) => {
-          const validated = BooleanSchema.safeParse(reached);
-
-          if (!validated.success) {
-            logCalculatorWarning(
-              '[Calculator] Invalid reachedStatePensionAge:',
-              validated.error.issues[0]?.message ?? 'Validation failed',
-            );
-            return;
-          }
-
-          set((state) => ({
-            input: { ...state.input, reachedStatePensionAge: validated.data },
-          }));
-        },
-        setPayNoNI: (payNoNI) => {
-          // Validate boolean using extracted schema
-          const validated = BooleanSchema.safeParse(payNoNI);
-
-          if (!validated.success) {
-            logCalculatorWarning(
-              '[Calculator] Invalid payNoNI:',
-              validated.error.issues[0]?.message ?? 'Validation failed',
-            );
-            return;
-          }
-
-          set((state) => ({
-            input: { ...state.input, payNoNI: validated.data },
-          }));
-        },
-        setPensionContribution: (pensionContribution) => {
-          const { input } = get();
-
-          // Validate based on contribution type
-          const schema =
-            input.pensionContributionType === 'percentage'
-              ? PENSION_PERCENT_INPUT_SCHEMA
-              : PENSION_AMOUNT_INPUT_SCHEMA;
-
-          const validated = schema.safeParse(pensionContribution);
-
-          if (!validated.success) {
-            logCalculatorWarning(
-              '[Calculator] Invalid pension contribution:',
-              validated.error.issues[0]?.message ?? 'Validation failed',
-            );
-            return;
-          }
-
-          set((state) => {
-            const { pensionContribution: _corrected, ...inputErrors } = state.inputErrors;
-            return {
-              input: { ...state.input, pensionContribution: validated.data },
-              inputErrors,
-            };
-          });
-        },
-        setPensionContributionType: (pensionContributionType) => {
-          // Validate pension type using extracted schema
-          const validated = PensionContributionTypeSchema.safeParse(pensionContributionType);
-
-          if (!validated.success) {
-            logCalculatorWarning(
-              '[Calculator] Invalid pension contribution type:',
-              validated.error.issues[0]?.message ?? 'Validation failed',
-            );
-            return;
-          }
-
-          set((state) => {
-            if (state.input.pensionContributionType === validated.data) return state;
-            const { pensionContribution: _cleared, ...inputErrors } = state.inputErrors;
-            return {
-              input: {
-                ...state.input,
-                pensionContributionType: validated.data,
-                pensionContribution: 0,
-              },
-              inputErrors,
-            };
-          });
-        },
-        setStudentLoanPlans: (studentLoanPlans) => {
-          // Validate student loan plans - either 'none' or array of valid plans
-          const validated = STUDENT_LOAN_SELECTION_SCHEMA.safeParse(studentLoanPlans);
-
-          if (!validated.success) {
-            logCalculatorWarning(
-              '[Calculator] Invalid student loan plans:',
-              validated.error.issues[0]?.message ?? 'Validation failed',
-            );
-            return;
-          }
-
-          set((state) => ({
-            input: { ...state.input, studentLoanPlans: validated.data },
-          }));
-        },
-        toggleStudentLoan: (plan) => {
-          // Validate plan
-          const planValidated = STUDENT_LOAN_PLAN_SCHEMA.safeParse(plan);
-
-          if (!planValidated.success) {
-            logCalculatorWarning(
-              '[Calculator] Invalid student loan plan:',
-              planValidated.error.issues[0]?.message ?? 'Validation failed',
-            );
-            return;
-          }
-
-          set((state) => {
-            const currentPlans = state.input.studentLoanPlans;
-
-            // If 'none', initialize with this plan
-            if (currentPlans === 'none') {
-              return { input: { ...state.input, studentLoanPlans: [planValidated.data] } };
-            }
-
-            // Toggle plan in array
-            const plansArray = currentPlans as StudentLoanPlan[];
-            const hasplan = plansArray.includes(planValidated.data);
-
-            if (hasplan) {
-              // Remove plan
-              const newPlans = plansArray.filter((p) => p !== planValidated.data);
-              return {
-                input: {
-                  ...state.input,
-                  studentLoanPlans: newPlans.length === 0 ? 'none' : newPlans,
-                },
-              };
-            }
-
-            // Add plan (max 2)
-            if (plansArray.length >= 2) {
-              logCalculatorWarning('[Calculator] Maximum 2 student loans allowed');
-              return state;
-            }
-
-            if (
-              planValidated.data !== 'postgrad' &&
-              plansArray.some((existingPlan) => existingPlan !== 'postgrad')
-            ) {
-              logCalculatorWarning('[Calculator] Select only one undergraduate student loan plan');
-              return state;
-            }
-
-            return {
-              input: { ...state.input, studentLoanPlans: [...plansArray, planValidated.data] },
-            };
-          });
-        },
-        setNiCategory: (niCategory) => {
-          // Validate NI category using extracted schema
-          const validated = NICategorySchema.safeParse(niCategory);
-
-          if (!validated.success) {
-            logCalculatorWarning(
-              '[Calculator] Invalid NI category:',
-              validated.error.issues[0]?.message ?? 'Validation failed',
-            );
-            return;
-          }
-
-          set((state) => ({
-            input: { ...state.input, niCategory: validated.data },
-          }));
-        },
-        setHoursPerWeek: (hoursPerWeek) => {
-          // Validate hours per week
-          const validated = HOURS_PER_WEEK_INPUT_SCHEMA.safeParse(hoursPerWeek);
-
-          if (!validated.success) {
-            logCalculatorWarning(
-              '[Calculator] Invalid hours per week:',
-              validated.error.issues[0]?.message ?? 'Validation failed',
-            );
-            return;
-          }
-          set((state) => ({
-            input: { ...state.input, hoursPerWeek: validated.data },
-          }));
-        },
-        setAllowancesDeductions: (allowancesDeductions) => {
-          // Validate allowances/deductions
-          const validated = ALLOWANCES_DEDUCTIONS_INPUT_SCHEMA.safeParse(allowancesDeductions);
-
-          if (!validated.success) {
-            logCalculatorWarning(
-              '[Calculator] Invalid allowances/deductions:',
-              validated.error.issues[0]?.message ?? 'Validation failed',
-            );
-            return;
-          }
-          set((state) => ({
-            input: { ...state.input, allowancesDeductions: validated.data },
-          }));
-        },
-        setInput: (partial) => {
-          const validated = CalculatorInputPartialSchema.safeParse(partial);
-          if (!validated.success) {
-            logCalculatorWarning(
-              '[Calculator] Invalid setInput payload:',
-              validated.error.issues[0]?.message ?? 'Validation failed',
-            );
-            return;
-          }
-
-          const { taxYear, ...validatedInput } = validated.data;
-          const nextInput: Partial<CalculatorInput> = { ...validatedInput };
-          if (taxYear) {
-            const normalizedTaxYear = parseSupportedTaxYear(taxYear);
-            if (normalizedTaxYear) {
-              nextInput.taxYear = normalizedTaxYear;
-            }
-          }
-
-          set((state) => ({
-            input: { ...state.input, ...nextInput },
-          }));
-        },
-
-        setInputError: (field, invalid) => {
-          if (invalid) {
-            set((state) => ({ inputErrors: { ...state.inputErrors, [field]: invalid } }));
-            return;
-          }
-          set((state) => {
-            if (!(field in state.inputErrors)) return state;
-            const { [field]: _cleared, ...rest } = state.inputErrors;
-            return { inputErrors: rest };
-          });
-        },
-
-        // Income Sources Management
-        addIncomeSource: () => {
-          // Guard: crypto.randomUUID is only available client-side
-          if (typeof crypto === 'undefined' || typeof crypto.randomUUID !== 'function') {
-            logCalculatorWarning('[Calculator] Cannot add income source during SSR');
-            return;
-          }
-
-          set((state) => ({
-            input: {
-              ...state.input,
-              incomeSources: [
-                ...state.input.incomeSources,
-                {
-                  id: crypto.randomUUID(),
-                  type: 'pension',
-                  amount: 0,
-                  period: PERIODS.ANNUALLY,
-                },
-              ],
-            },
-          }));
-        },
-
-        updateIncomeSource: (id, updates) => {
-          // Validate updates using schema
-          const validated = IncomeSourceUpdateSchema.safeParse(updates);
-          if (!validated.success) {
-            logCalculatorWarning(
-              '[Calculator] Invalid income source update:',
-              validated.error.issues[0]?.message ?? 'Validation failed',
-            );
-            return;
-          }
-
-          set((state) => ({
-            input: {
-              ...state.input,
-              incomeSources: state.input.incomeSources.map((source: IncomeSource) =>
-                source.id === id ? { ...source, ...validated.data } : source,
-              ),
-            },
-          }));
-        },
-
-        removeIncomeSource: (id) => {
-          set((state) => {
-            const { [incomeSourceAmountField(id)]: _removed, ...inputErrors } = state.inputErrors;
-            return {
-              inputErrors,
-              input: {
-                ...state.input,
-                incomeSources: state.input.incomeSources.filter(
-                  (source: IncomeSource) => source.id !== id,
-                ),
-              },
-            };
-          });
-        },
-
-        // Calculation actions
-        calculate: ({ reuseCurrent = false } = {}) => {
-          const state = get();
-          const [blockingError] = getBlockingInputErrors(state);
-          if (blockingError) return blockingError[1].error;
-
-          const { input, calculatedInput, results: submittedResults } = state;
-          if (
-            reuseCurrent &&
-            submittedResults &&
-            isSubmittedCalculatorInput(input, calculatedInput)
-          ) {
-            return;
-          }
-
-          const transaction = startPerformanceTransaction('calculate-tax', {
-            operation: 'tax_calculation',
-          });
-
-          let stage: 'primary' | 'previous_year' = 'primary';
-          try {
-            // Add breadcrumb
-            addBreadcrumb('calculator', {
-              message: 'Starting tax calculation',
-              level: 'info',
-            });
-
-            // Allow calculations with £0 salary for demonstration purposes
-            if (input.salary < 0) {
-              throw new Error('Salary cannot be negative');
-            }
-
-            // Preserve an empty code so the engine can distinguish its standard
-            // scenario allowance from an explicit HMRC coding instruction.
-            const inputWithNormalizedTaxCode = {
-              ...input,
-              taxCode: input.taxCode.trim(),
-            };
-
-            const pensionSchema =
-              input.pensionContributionType === 'percentage'
-                ? PENSION_PERCENT_INPUT_SCHEMA
-                : PENSION_AMOUNT_INPUT_SCHEMA;
-            const pension = pensionSchema.safeParse(input.pensionContribution);
-            if (!pension.success)
-              throw new Error(pension.error.issues[0]?.message ?? 'Invalid pension contribution');
-            const results = calculateTax(inputWithNormalizedTaxCode);
-            const pensionIssue = getPayePensionInputIssue(inputWithNormalizedTaxCode, results);
-            if (pensionIssue) return pensionIssue;
-
-            const marginalTaxRate = calculateMarginalTaxRate({
-              results,
-              input: inputWithNormalizedTaxCode,
-            });
-
-            const currentYear = Number.parseInt(input.taxYear.split('-')[0] || '', 10);
-            const previousYear = parseSupportedTaxYear(`${currentYear - 1}-${currentYear}`);
-            let previousYearResults: CalculationResults = null;
-            if (previousYear) {
-              stage = 'previous_year';
-              const previousInput = { ...inputWithNormalizedTaxCode, taxYear: previousYear };
-              const comparison = calculateTax(previousInput);
-              if (!getPayePensionInputIssue(previousInput, comparison)) {
-                previousYearResults = comparison;
-              }
-              stage = 'primary';
-            }
-
-            set({
-              results,
-              calculatedInput: input,
-              marginalTaxRate,
-              previousYearResults,
-              whatIfResults: null,
-            });
-            reportCalculationAnomalies(results, 'primary');
-            if (previousYearResults)
-              reportCalculationAnomalies(previousYearResults, 'previous_year');
-
-            // Track successful calculation
-            addBreadcrumb('calculator', {
-              message: 'Tax calculation completed',
-              level: 'info',
-              data: {
-                resultShape: 'annual-periods',
-              },
-            });
-
-            // Count successful use without describing the user's calculation.
-            if (input.salary > 0) {
-              trackCalculatorEvent('calculate');
-              trackCalculatorUsage('paye');
-              trackEvent({
-                action: 'calculator_completed',
-                category: 'funnel',
-                label: 'paye_calculator',
-              });
-            }
-          } catch (error) {
-            console.error(
-              stage === 'previous_year'
-                ? 'Previous-year tax calculation error:'
-                : 'Tax calculation error:',
-              error,
-            );
-            captureCalculatorError(error, { stage });
-            throw error;
-          } finally {
-            transaction?.end();
-          }
-        },
-        reset: () => {
-          set({
-            calculatedInput: null,
-            marginalTaxRate: null,
-            input: { ...defaultInput },
-            inputErrors: {},
-            inputRevision: get().inputRevision + 1,
-            results: null,
-            previousYearResults: null,
-            whatIf: {
-              enabled: false,
-              type: 'percentage',
-              value: 10,
-            },
-            whatIfResults: null,
-          });
-        },
-
-        // What If actions
-        toggleWhatIf: () => {
-          const { whatIf, calculateWhatIf } = get();
-          const newEnabled = !whatIf.enabled;
-
-          set({
-            whatIf: { ...whatIf, enabled: newEnabled },
-          });
-
-          // Calculate What If scenario if enabling
-          if (newEnabled) {
-            calculateWhatIf();
-          } else {
-            set({ whatIfResults: null });
-          }
-        },
-
-        setWhatIfType: (type) => {
-          // Validate what-if type using extracted schema
-          const validated = WhatIfTypeSchema.safeParse(type);
-
-          if (!validated.success) {
-            logCalculatorWarning(
-              '[Calculator] Invalid what-if type:',
-              validated.error.issues[0]?.message ?? 'Validation failed',
-            );
-            return;
-          }
-
-          set((state) => ({
-            whatIf: { ...state.whatIf, type: validated.data },
-          }));
-          // Don't auto-calculate - let user click Compare button
-        },
-
-        setWhatIfValue: (value) => {
-          // Validate what-if value
-          const validated = z
-            .number()
-            .finite('What-if value must be a valid number')
-            .safeParse(value);
-
-          if (!validated.success) {
-            logCalculatorWarning(
-              '[Calculator] Invalid what-if value:',
-              validated.error.issues[0]?.message ?? 'Validation failed',
-            );
-            return;
-          }
-
-          set((state) => ({
-            whatIf: { ...state.whatIf, value: validated.data },
-          }));
-          // Don't auto-calculate - let user click Compare button
-        },
-
-        calculateWhatIf: () => {
-          const { calculatedInput: input, whatIf } = get();
-          if (!input) return;
-
-          const currentSalary = input.salary;
-
-          // Don't calculate if no salary entered
-          if (currentSalary <= 0) {
-            logCalculatorWarning('Cannot calculate What If: No current salary');
-            return;
-          }
-
-          let newSalary: number;
-
-          switch (whatIf.type) {
-            case 'percentage':
-              newSalary = currentSalary * (1 + whatIf.value / 100);
-              break;
-            case 'amount':
-              newSalary = currentSalary + whatIf.value;
-              break;
-            case 'total':
-              newSalary = whatIf.value;
-              break;
-            default:
-              newSalary = currentSalary;
-          }
-
-          newSalary = Math.max(0, newSalary);
-
-          const whatIfInput = { ...input, salary: newSalary };
-          const whatIfResults = calculateTax(whatIfInput);
-          if (getPayePensionInputIssue(whatIfInput, whatIfResults)) {
-            set({ whatIfResults: null });
-            return;
-          }
-
-          set({ whatIfResults });
-          reportCalculationAnomalies(whatIfResults, 'what_if');
-        },
-
-        /**
-         * Clear What If scenario
-         * Resets What If results and returns to normal calculation view
-         */
-        clearWhatIf: () => {
-          set({
-            whatIfResults: null,
-            whatIf: {
-              enabled: false,
-              type: 'percentage',
-              value: 10,
-            },
-          });
-        },
-      }),
-      {
-        name: 'tax-calculator-storage',
-        storage: createJSONStorage(() => figureStorage),
-        partialize: persistedCalculatorFigures,
-        merge: (
-          persistedState: Partial<CalculatorState> | unknown,
-          currentState: CalculatorState,
-        ) => {
-          const parsed = PersistedCalculatorStoreSchema.safeParse(persistedState);
-          if (!parsed.success) {
-            return currentState;
-          }
-
-          const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
-          const { input: persistedInput, _savedAt, _taxYear } = parsed.data;
-          if (_savedAt && Date.now() - _savedAt > THIRTY_DAYS_MS) {
-            return currentState;
-          }
-
-          let normalizedTaxYear = currentState.input.taxYear;
-          const taxYearCandidate = persistedInput?.taxYear ?? _taxYear;
-          if (typeof taxYearCandidate === 'string') {
-            const validatedTaxYear = TAX_YEAR_INPUT_SCHEMA.safeParse(taxYearCandidate);
-            if (validatedTaxYear.success) {
-              normalizedTaxYear =
-                parseSupportedTaxYear(validatedTaxYear.data) ?? currentState.input.taxYear;
-            }
-          }
-
-          if (_taxYear && normalizedTaxYear !== getCurrentTaxYear()) {
-            normalizedTaxYear = getCurrentTaxYear();
-          }
-
-          const { age: legacyAge, ...savedInput } = persistedInput ?? {};
-          const input = {
-            ...defaultInput,
-            ...savedInput,
-            // Ensure new fields have defaults if missing in persisted state
-            incomeSources: savedInput.incomeSources ?? [],
-            reachedStatePensionAge:
-              savedInput.reachedStatePensionAge ?? reachedStatePensionAgeFromLegacyAge(legacyAge),
-            taxYear: normalizedTaxYear,
-          };
-          const percentage = input.pensionContributionType === 'percentage';
-          const text = String(input.pensionContribution);
-          const pension = parseCurrencyInput(text, {
-            unit: percentage ? 'percent' : 'pounds',
-            max: percentage ? 100 : 10_000_000,
-          });
-          const inputErrors: CalculatorInputErrors = {};
-          if (pension.status === 'invalid') {
-            inputErrors.pensionContribution = { text, error: pension.error };
-          }
-
-          return {
-            ...currentState,
-            input,
-            inputErrors,
-            inputRevision: currentState.inputRevision + 1,
-          };
-        },
-        onRehydrateStorage: () => (state, error) => {
-          if (error || !state) return;
-        },
-      },
-    ),
-  ),
+      });
+    },
+  })),
 );
-
-registerFigureStore('tax-calculator-storage', {
-  clear: () => useCalculatorStore.getState().reset(),
-  restore: () => {
-    useCalculatorStore.persist.rehydrate();
-  },
-  snapshot: () => ({
-    state: persistedCalculatorFigures(useCalculatorStore.getState()),
-    version: useCalculatorStore.persist.getOptions().version,
-  }),
-});
 
 /**
  * Optimized selector hooks to prevent unnecessary re-renders

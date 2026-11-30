@@ -48,7 +48,7 @@ jest.mock('@/components/molecules/DirectorGuide/EmailResultsDialog', () => ({
 
 describe('DirectorDashboard calculation telemetry', () => {
   beforeEach(() => {
-    useDirectorGuideStore.getState().clearStaleState();
+    useDirectorGuideStore.getState().reset();
     jest.clearAllMocks();
   });
 

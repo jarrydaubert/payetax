@@ -1,8 +1,7 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { PayPeriod } from '@/constants/taxRates';
 import { parseCurrencyInput } from '@/lib/currencyInput';
-import { rememberFigures } from '@/lib/figureStorage';
 import type { TaxCalculationResults } from '@/lib/tax';
 import { useCalculatorStore } from '@/store/calculatorStore';
 import payrollFixtures from '@/test/payeVerificationFixtures/salary-guides-payroll-2026-27.json';
@@ -40,32 +39,9 @@ const expectPayrollForCashPay = (result: TaxCalculationResults, cashPay: number)
   expect(result.netPay.annually).toBeCloseTo(cashPay - tax - ni, 2);
 };
 
-async function expectPersistenceRoundTrip(value: number) {
-  const key = 'tax-calculator-storage';
-  const saved = window.localStorage.getItem(key);
-  if (!saved) throw new Error('Pension was not persisted');
-  expect(JSON.parse(saved).state.input.pensionContribution).toBe(value);
-  cleanup();
-  act(() => {
-    useCalculatorStore.getState().reset();
-    window.localStorage.setItem(key, saved);
-  });
-  await act(async () => {
-    await useCalculatorStore.persist.rehydrate();
-  });
-  expect(useCalculatorStore.getState().input.pensionContribution).toBe(value);
-  expect(useCalculatorStore.getState().input.pensionContributionType).toBe('amount');
-  expect(
-    parseCurrencyInput(String(useCalculatorStore.getState().input.pensionContribution)),
-  ).toEqual({ status: 'valid', value });
-  render(<CalculatorContainer />);
-}
-
 describe('Tax-trap pension suggestion (mounted real inputs, store and engine)', () => {
   beforeEach(() => {
-    window.localStorage.clear();
     useCalculatorStore.getState().reset();
-    rememberFigures();
   });
 
   const periods: [PayPeriod, number, number][] = [
@@ -199,7 +175,6 @@ describe('Tax-trap pension suggestion (mounted real inputs, store and engine)', 
             'Rounded up to the next penny',
           );
         }
-        await expectPersistenceRoundTrip(storedAmount);
 
         await user.click(screen.getByTestId('calculate-button'));
         await waitFor(() => expect(useCalculatorStore.getState().results).not.toBeNull());
@@ -224,7 +199,7 @@ describe('Tax-trap pension suggestion (mounted real inputs, store and engine)', 
     ['monthly', 112000 / 12, 12000, 1000, 12],
     ['hourly', 50, 4000, 1.93, 2080],
   ] as const)(
-    '%s exact/rounded conversion survives rehydration and Calculate',
+    '%s exact or rounded conversion is reflected after Calculate',
     async (payPeriod, salary, target, storedAmount, periodsPerYear) => {
       const user = userEvent.setup();
       useCalculatorStore
@@ -252,7 +227,7 @@ describe('Tax-trap pension suggestion (mounted real inputs, store and engine)', 
       const annualPension = storedAmount * periodsPerYear;
       expect(annualPension).toBeGreaterThanOrEqual(target);
       expect(annualPension - target).toBeLessThan(0.01 * periodsPerYear);
-      await expectPersistenceRoundTrip(storedAmount);
+
       expect(screen.getByTestId('pension-input')).toHaveValue(
         storedAmount.toLocaleString('en-GB', {
           minimumFractionDigits: 2,

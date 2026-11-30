@@ -10,8 +10,6 @@
  * @module lib/safeStorage
  */
 
-import type { StateStorage } from 'zustand/middleware';
-
 /**
  * Check if localStorage is available and accessible
  */
@@ -76,34 +74,3 @@ export function safeRemoveItem(key: string): void {
     // Silently fail
   }
 }
-
-/**
- * Zustand-compatible StateStorage that safely handles localStorage errors
- * Use this with Zustand's persist middleware to prevent SecurityError crashes
- *
- * @example
- * ```ts
- * import { safeStorage } from '@/lib/safeStorage';
- *
- * const useStore = create(
- *   persist(
- *     (set) => ({ ... }),
- *     {
- *       name: 'store-name',
- *       storage: safeStorage,
- *     }
- *   )
- * );
- * ```
- */
-export const safeStorage: StateStorage = {
-  getItem: (name: string): string | null => {
-    return safeGetItem(name);
-  },
-  setItem: (name: string, value: string): void => {
-    safeSetItem(name, value);
-  },
-  removeItem: (name: string): void => {
-    safeRemoveItem(name);
-  },
-};

@@ -22,7 +22,6 @@ describe('DirectorWarnings warning analytics', () => {
         ...current.formData,
         revenue: undefined,
         expenses: undefined,
-        includesVat: false,
       },
     });
   });

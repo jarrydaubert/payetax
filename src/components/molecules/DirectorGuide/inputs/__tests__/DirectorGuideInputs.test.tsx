@@ -84,7 +84,6 @@ describe('Director Intelligence input components', () => {
         region: undefined,
         revenue: undefined,
         expenses: undefined,
-        includesVat: false,
         accountingPeriodEnd: '',
         ytdSalary: 0,
         ytdDividends: 0,

@@ -31,16 +31,14 @@ describe('safeStorage', () => {
       writable: true,
     });
 
-    const { safeGetItem, safeSetItem, safeRemoveItem, safeStorage } = loadModule();
+    const { safeGetItem, safeSetItem, safeRemoveItem } = loadModule();
 
     expect(safeGetItem('token')).toBe('abc');
     safeSetItem('token', 'updated');
     safeRemoveItem('token');
-    safeStorage.setItem('persisted', 'value');
 
     expect(storage.setItem).toHaveBeenCalledWith('__storage_test__', '__storage_test__');
     expect(storage.setItem).toHaveBeenCalledWith('token', 'updated');
-    expect(storage.setItem).toHaveBeenCalledWith('persisted', 'value');
     expect(storage.removeItem).toHaveBeenCalledWith('token');
   });
 
@@ -63,11 +61,10 @@ describe('safeStorage', () => {
       writable: true,
     });
 
-    const { safeGetItem, safeSetItem, safeRemoveItem, safeStorage } = loadModule();
+    const { safeGetItem, safeSetItem, safeRemoveItem } = loadModule();
 
     expect(safeGetItem('token')).toBeNull();
     expect(() => safeSetItem('token', 'value')).not.toThrow();
     expect(() => safeRemoveItem('token')).not.toThrow();
-    expect(() => safeStorage.removeItem('persisted')).not.toThrow();
   });
 });

@@ -123,8 +123,6 @@ test.describe('Smoke Tests', () => {
     page,
   }) => {
     await page.goto('/tools/scottish-tax-calculator');
-    await page.evaluate(() => window.localStorage.removeItem('tax-calculator-storage'));
-    await page.reload();
 
     const ctaLink = page.getByRole('link', { name: 'Open Full Scottish Calculator' });
 

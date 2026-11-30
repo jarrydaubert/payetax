@@ -20,11 +20,6 @@ import {
 import { MonthlyDirectorAnswer } from '@/components/molecules/DirectorGuide/dashboard/MonthlyDirectorAnswer';
 import { EmailResultsDialog } from '@/components/molecules/DirectorGuide/EmailResultsDialog';
 import { useDirectorEmailUnavailableReason } from '@/components/molecules/DirectorGuide/useDirectorEmailUnavailableReason';
-import {
-  FigureStorageAlert,
-  FigureStorageControls,
-  LEGACY_RESTORE_SELECTOR,
-} from '@/components/molecules/FigureStorageControls';
 import { Button } from '@/components/ui/button';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import {
@@ -38,7 +33,6 @@ import {
   trackGuideStarted,
   trackResultsShown,
 } from '@/lib/directorGuideAnalytics';
-import { useFigureStorage } from '@/lib/figureStorage';
 import { calculateSafeMonthlyDraw } from '@/lib/tax';
 import { formatCurrency } from '@/lib/utils';
 import type { DirectorEmailInput } from '@/lib/validation/emailValidation';
@@ -62,9 +56,7 @@ const shortcutClass =
 export function DirectorDashboard() {
   const emailUnavailableId = useId();
   const inputsHeading = useRef<HTMLHeadingElement>(null);
-  const storageControls = useRef<HTMLDivElement>(null);
   const currentPayDisclosure = useRef<HTMLDetailsElement>(null);
-  const hasLegacyFigures = useFigureStorage((state) => state.legacy);
   const resultsHeading = useRef<HTMLHeadingElement>(null);
   const [emailDialogOpen, setEmailDialogOpen] = useState(false);
   const formData = useSubmittedDirectorForm();
@@ -104,7 +96,8 @@ export function DirectorDashboard() {
           mode: formData.mode,
           region: formData.region,
           revenue,
-          includesVat: formData.includesVat,
+          // Required by the existing Director email request contract.
+          includesVat: false,
           expenses,
           lossesBroughtForward: formData.lossesBroughtForward,
           otherIncome: formData.otherIncome,
@@ -196,18 +189,11 @@ export function DirectorDashboard() {
   const isMonthly = formData?.mode === 'monthly';
   const decisionChecks = (
     <DirectorWarnings monthlyDraw={monthlyDraw}>
-      {(formData?.includesVat ||
-        companyShortfall > 0 ||
+      {(companyShortfall > 0 ||
         minimumShortfall > 0 ||
         formData?.hasOtherPAYEEmployment ||
         (formData?.pensionContribution ?? 0) > 0) && (
         <div className='space-y-2 border-l-2 border-warning bg-warning/10 px-2.5 py-1.5 text-sm'>
-          {formData?.includesVat && (
-            <p>
-              <strong>Check saved sales.</strong> An earlier entry was marked as including VAT.
-              Check that the sales figure for this estimate excludes any VAT you charged.
-            </p>
-          )}
           {companyShortfall > 0 && (
             <p>
               <strong>Class 1A National Insurance shortfall.</strong> Available company profit falls
@@ -290,30 +276,11 @@ export function DirectorDashboard() {
           >
             Your numbers
           </h2>
-          <FigureStorageAlert className='mb-3' />
-          {hasLegacyFigures && (
-            <Button
-              type='button'
-              variant='outline'
-              size='touch'
-              className='mb-3'
-              onClick={() =>
-                storageControls.current
-                  ?.querySelector<HTMLElement>(LEGACY_RESTORE_SELECTOR)
-                  ?.focus()
-              }
-            >
-              Review saved figures
-            </Button>
-          )}
           <InputsPanel
             currentPayRef={currentPayDisclosure}
             onReset={handleReset}
             onCalculate={handleCalculate}
           />
-          <div ref={storageControls} className='mt-4'>
-            <FigureStorageControls />
-          </div>
         </section>
 
         <section aria-label='Director results' className='mt-7 sm:mt-10'>

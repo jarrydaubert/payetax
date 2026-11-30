@@ -58,7 +58,7 @@ function row(html: string, label: string): string | undefined {
 describe('Director display → email payload → server → HTML/text audit', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    useDirectorGuideStore.getState().clearStaleState();
+    useDirectorGuideStore.setState(useDirectorGuideStore.getInitialState(), true);
     mockEmailInput = null;
   });
 
@@ -109,7 +109,7 @@ describe('Director display → email payload → server → HTML/text audit', ()
       );
       const current = useDirectorGuideStore.getState().formData;
       expect(request.input.region).toBe(current.region);
-      expect(request.input.includesVat).toBe(sample.id === 'vat-flag');
+      expect(request.input.includesVat).toBe(false);
       expect(request.input.pensionContribution).toBe(
         current.isPensionAlreadyDeducted ? 0 : current.pensionContribution,
       );

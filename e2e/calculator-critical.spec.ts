@@ -716,7 +716,7 @@ test.describe('MC-03 input integrity @critical', () => {
   });
 });
 
-test.describe('MC-02 pension units and restoration @critical', () => {
+test.describe('MC-02 live pension units and validation @critical', () => {
   async function typePension(pension: Locator, text: string) {
     await pension.click();
     await expect(pension).toBeFocused();
@@ -738,61 +738,25 @@ test.describe('MC-02 pension units and restoration @critical', () => {
     await expect(trigger).toBeFocused();
   }
 
-  async function restorePension(page: Page, value: number, type: 'percentage' | 'amount') {
-    await page.addInitScript(
-      ({ value, type }) => {
-        if (localStorage.getItem('tax-calculator-storage') !== null) return;
-        localStorage.setItem(
-          'tax-calculator-storage',
-          JSON.stringify({
-            state: {
-              input: {
-                salary: 60000,
-                taxYear: '2026-2027',
-                taxCode: '1257L',
-                pensionContribution: value,
-                pensionContributionType: type,
-              },
-            },
-            version: 0,
-          }),
-        );
-      },
-      { value, type },
-    );
-  }
-
-  async function openPensionCalculator(page: Page, touch: boolean, reload = false) {
-    if (reload) await page.reload({ waitUntil: 'domcontentloaded' });
-    else await page.goto('/#tax-calculator', { waitUntil: 'domcontentloaded' });
-    await dismissCookieBannerIfPresent(page);
-    await ensureCalculatorVisible(page);
-    const married = page.getByTestId('married-checkbox');
-    const checked = (await married.getAttribute('aria-checked')) !== 'true';
-    // Readiness is a mounted React interaction, independent of external analytics requests.
-    await expect(async () => {
-      if ((await married.getAttribute('aria-checked')) !== String(checked)) {
-        if (touch) await married.tap();
-        else await married.press('Space');
-      }
-      await expect(married).toHaveAttribute('aria-checked', String(checked), { timeout: 1000 });
-      if (checked)
-        await expect(page.getByTestId('partner-salary-input')).toBeVisible({ timeout: 1000 });
-      else await expect(page.getByTestId('partner-salary-input')).toBeHidden({ timeout: 1000 });
-    }).toPass({ timeout: 15000 });
-    if (!reload) {
-      await page.getByRole('button', { name: 'Restore saved figures and remember' }).click();
-      await expect(page.getByTestId('salary-input')).toHaveValue('60,000.00');
-    }
+  async function enterPension(
+    page: Page,
+    touch: boolean,
+    value: number,
+    type: 'percentage' | 'amount',
+  ) {
+    await openCalculatorForAmountEntry(page, touch);
+    await typePension(page.getByTestId('salary-input'), '60000');
+    await selectOption(page, page.getByTestId('tax-year-select'), /2026.*2027/);
+    if (type === 'amount') await switchPensionUnit(page, 'amount');
+    await typePension(page.getByTestId('pension-input'), String(value));
   }
 
   for (const [type, value, display, annual] of [
     ['percentage', 5.25, '5.25', 3150],
     ['amount', 5000.25, '5,000.25', 5000.25],
   ] as const) {
-    test(`valid restored ${value} ${type} keeps its meaning`, async ({ page, isMobile }) => {
-      await restorePension(page, value, type);
-      await openPensionCalculator(page, isMobile);
+    test(`valid ${value} ${type} keeps its meaning`, async ({ page, isMobile }) => {
+      await enterPension(page, isMobile, value, type);
       const pension = page.getByTestId('pension-input');
       await expect(pension).toHaveValue(display);
       await expect(pension).not.toHaveAttribute('aria-invalid');
@@ -803,12 +767,11 @@ test.describe('MC-02 pension units and restoration @critical', () => {
   }
 
   for (const recovery of ['percentage', 'amount'] as const) {
-    test(`legacy 5000% is preserved, blocked and recoverable as ${recovery}`, async ({
+    test(`typed 5000% is preserved, blocked and recoverable as ${recovery}`, async ({
       page,
       isMobile,
     }) => {
-      await restorePension(page, 5000, 'percentage');
-      await openPensionCalculator(page, isMobile);
+      await enterPension(page, isMobile, 5000, 'percentage');
       const pension = page.getByTestId('pension-input');
       const calculate = page.getByTestId('calculate-button');
       const results = page.getByTestId('tax-results');
@@ -825,14 +788,6 @@ test.describe('MC-02 pension units and restoration @critical', () => {
       await expect(
         page.getByRole('button', { name: 'Email tax calculation results' }),
       ).toBeVisible();
-      const saved = await page.evaluate(() =>
-        JSON.parse(localStorage.getItem('tax-calculator-storage') ?? '{}'),
-      );
-      expect(saved.state.input.pensionContribution).toBe(5000);
-      expect(saved.state.input.pensionContributionType).toBe('percentage');
-      await openPensionCalculator(page, isMobile, true);
-      await expect(pension).toHaveAttribute('aria-invalid', 'true');
-
       if (recovery === 'amount') {
         await switchPensionUnit(page, 'amount');
         await expect(pension).toHaveValue('0.00');
@@ -848,10 +803,6 @@ test.describe('MC-02 pension units and restoration @critical', () => {
       await expect(results).toHaveCount(0);
       await calculate.press('Enter');
       expect(await getYearlyTableValue(page, 'Pension')).toBe(recovery === 'amount' ? 5000 : 3150);
-      await openPensionCalculator(page, isMobile, true);
-      await expect(pension).toHaveValue(recovery === 'amount' ? '5,000.00' : '5.25');
-      await expect(pension).not.toHaveAttribute('aria-invalid');
-      await expect(results).toHaveCount(0);
     });
   }
 
@@ -865,8 +816,7 @@ test.describe('MC-02 pension units and restoration @critical', () => {
       page,
       isMobile,
     }) => {
-      await restorePension(page, value, from);
-      await openPensionCalculator(page, isMobile);
+      await enterPension(page, isMobile, value, from);
       const pension = page.getByTestId('pension-input');
       const calculate = page.getByTestId('calculate-button');
       await calculate.press('Enter');
@@ -1048,11 +998,6 @@ test.describe('MC-09 pension suggestion @critical', () => {
       page,
     }) => {
       await gotoCalculator(page);
-      const remember = page.getByRole('checkbox', {
-        name: 'Remember figures on this device (PAYE and Director)',
-      });
-      await remember.click();
-      await expect(remember).toBeChecked();
       await selectOption(
         page,
         page.getByRole('combobox', { name: 'Pay period', exact: true }),
@@ -1099,27 +1044,13 @@ test.describe('MC-09 pension suggestion @critical', () => {
         );
       }
 
-      const stored = await page.evaluate(
-        () =>
-          JSON.parse(localStorage.getItem('tax-calculator-storage') ?? 'null')?.state.input
-            .pensionContribution,
-      );
-      expect(stored).toBe(Number(scenario.total.replaceAll(',', '')));
-      expect(parseCurrencyInput(String(stored))).toEqual({ status: 'valid', value: stored });
-      expect(stored * scenario.periodsPerYear).toBeGreaterThanOrEqual(scenario.target);
-      expect(stored * scenario.periodsPerYear - scenario.target).toBeLessThan(
+      const draft = parseGBP(await page.getByTestId('pension-input').inputValue());
+      expect(draft).toBe(Number(scenario.total.replaceAll(',', '')));
+      expect(parseCurrencyInput(String(draft))).toEqual({ status: 'valid', value: draft });
+      expect(draft * scenario.periodsPerYear).toBeGreaterThanOrEqual(scenario.target);
+      expect(draft * scenario.periodsPerYear - scenario.target).toBeLessThan(
         0.01 * scenario.periodsPerYear,
       );
-      await page.reload({ waitUntil: 'networkidle' });
-      await expect(page.getByTestId('pension-input')).toHaveValue(scenario.total);
-      await expect(page.getByTestId('tax-results')).toHaveCount(0);
-      expect(
-        await page.evaluate(
-          () =>
-            JSON.parse(localStorage.getItem('tax-calculator-storage') ?? 'null')?.state.input
-              .pensionContribution,
-        ),
-      ).toBe(stored);
 
       await page.getByTestId('calculate-button').press('Enter');
       await expect(page.getByTestId('results-table')).toBeVisible();

@@ -10,7 +10,6 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import userEvent from '@testing-library/user-event';
 import { CURRENCY_INPUT_ERRORS } from '@/lib/currencyInput';
 import { generatePayeEmailHtml, generatePayeEmailText } from '@/lib/email/payeResultsEmail';
-import { rememberFigures } from '@/lib/figureStorage';
 import { calculateTax } from '@/lib/tax';
 import type { TaxCalculationInput } from '@/lib/types/calculator';
 import { formatCurrency } from '@/lib/utils';
@@ -268,47 +267,27 @@ describe('Main calculator amount integrity (mounted)', () => {
     }
   });
 
-  it.each([false, true])(
-    'recovers a saved 5000%% pension (hydrate after mount: %s)',
-    async (afterMount) => {
-      const user = userEvent.setup();
-      if (afterMount) render(<CalculatorContainer />);
-      localStorage.setItem(
-        'tax-calculator-storage',
-        JSON.stringify({
-          state: {
-            input: {
-              salary: 60000,
-              pensionContribution: 5000,
-              pensionContributionType: 'percentage',
-            },
-          },
-          version: 0,
-        }),
-      );
-      await act(async () => {
-        rememberFigures(true);
-        await useCalculatorStore.persist.rehydrate();
-      });
-      if (!afterMount) render(<CalculatorContainer />);
+  it('recovers an invalid typed pension without calculating until corrected', async () => {
+    const user = userEvent.setup();
+    useCalculatorStore.getState().setInput({ salary: 60000 });
+    render(<CalculatorContainer />);
+    const pension = screen.getByTestId('pension-input');
 
-      const pension = screen.getByTestId('pension-input');
-      await waitFor(() => expect(pension).toHaveValue('5000'));
-      expect(pension).toHaveAttribute('aria-invalid', 'true');
-      expect(pension).toHaveAccessibleDescription(expect.stringContaining('no more than 100%'));
-      await calculate(user);
-      expect(screen.getByRole('alert')).toHaveTextContent('Pension');
-      expect(resultsShown()).toBe(false);
-      expect(useCalculatorStore.getState().input.pensionContribution).toBe(5000);
+    await typeInto(user, pension, '5000');
+    expect(pension).toHaveValue('5000');
+    expect(pension).toHaveAttribute('aria-invalid', 'true');
+    expect(pension).toHaveAccessibleDescription(expect.stringContaining('no more than 100%'));
+    await calculate(user);
+    expect(screen.getByRole('alert')).toHaveTextContent('Pension');
+    expect(resultsShown()).toBe(false);
 
-      await typeInto(user, pension, '5.25');
-      expect(pension).not.toHaveAttribute('aria-invalid');
-      expect(resultsShown()).toBe(false);
-      await calculate(user);
-      await waitFor(() => expect(resultsShown()).toBe(true));
-      expect(useCalculatorStore.getState().results?.pensionContribution.annually).toBe(3150);
-    },
-  );
+    await typeInto(user, pension, '5.25');
+    expect(pension).not.toHaveAttribute('aria-invalid');
+    expect(resultsShown()).toBe(false);
+    await calculate(user);
+    await waitFor(() => expect(resultsShown()).toBe(true));
+    expect(useCalculatorStore.getState().results?.pensionContribution.annually).toBe(3150);
+  });
 
   it('preserves a calculated salary on focus and leave, and keeps it through a valid draft', async () => {
     const user = userEvent.setup();

@@ -130,7 +130,7 @@ function setCurrentResult(
 describe('DirectorDashboard (normal mode)', () => {
   beforeEach(() => {
     // Start every test from default inputs (mode, monthly fields, input errors) without tracking.
-    useDirectorGuideStore.getState().clearStaleState();
+    useDirectorGuideStore.getState().reset();
     jest.clearAllMocks();
     localStorage.clear();
     const current = useDirectorGuideStore.getState();

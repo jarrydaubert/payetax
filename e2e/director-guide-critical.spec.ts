@@ -261,7 +261,7 @@ test.describe('Director result currentness @critical', () => {
     );
   });
 
-  test('JGF-150: restores named drafts and publishes the exact All Salary only on Calculate', async ({
+  test('JGF-150: publishes the exact named All Salary draft only on Calculate', async ({
     page,
   }, testInfo) => {
     await showScenarioA(page);
@@ -275,11 +275,6 @@ test.describe('Director result currentness @critical', () => {
     const salaryDraft = page.getByRole('slider', { name: 'Custom salary' });
     await expect(salaryDraft).toHaveAttribute('aria-valuenow', '0');
     await expect(salaryDraft).toHaveAttribute('aria-valuemax', '80000');
-    const remember = page.getByRole('checkbox', {
-      name: 'Remember figures on this device (PAYE and Director)',
-    });
-    await remember.press('Space');
-    await expect(remember).toBeChecked();
     await calculateAndView(page);
 
     async function expectAllSalary() {
@@ -305,15 +300,6 @@ test.describe('Director result currentness @critical', () => {
       body: await page.screenshot(),
       contentType: 'image/png',
     });
-    await page.reload();
-    await expect(page.getByText(/In use: .*scenario options/)).toBeVisible();
-    await openOptions(page, 'Scenario options');
-
-    await expect(strategy).toHaveText('All Salary');
-    await expectNumericValue(visibleInputByTestId(page, 'director-revenue-input'), 100000);
-    await expectResultsWithheld(page);
-    await calculateAndView(page);
-    await expectAllSalary();
   });
 
   test('JGF-150: Custom salary, profit reset and objective stay drafts', async ({ page }) => {

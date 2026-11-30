@@ -1,4 +1,3 @@
-import { rememberFigures } from '@/lib/figureStorage';
 // src/store/__tests__/directorGuideStore.test.ts
 /**
  * Tests for Director Intelligence Store
@@ -7,7 +6,6 @@ import { rememberFigures } from '@/lib/figureStorage';
  */
 
 import { calculateStrategyComparison } from '@/lib/tax/strategyComparison';
-import { DIRECTOR_TAX_YEARS } from '@/lib/validation/directorValidation';
 import { hasCurrentDirectorResults, useDirectorGuideStore } from '../directorGuideStore';
 
 // Mock strategy comparison
@@ -41,13 +39,10 @@ jest.mock('@/lib/tax/strategyComparison', () => ({
 }));
 
 const mockCalculateStrategyComparison = calculateStrategyComparison as jest.Mock;
-const DIRECTOR_STORAGE_KEY = 'director-guide-storage';
 
 describe('DirectorGuideStore', () => {
   beforeEach(() => {
-    localStorage.clear();
     useDirectorGuideStore.getState().reset();
-    rememberFigures();
     mockCalculateStrategyComparison.mockClear();
   });
 
@@ -119,11 +114,6 @@ describe('DirectorGuideStore', () => {
       store.setExpenses(20000);
       store.setExpenses(undefined);
       expect(useDirectorGuideStore.getState().formData.expenses).toBeUndefined();
-    });
-
-    it('should set includesVat', () => {
-      useDirectorGuideStore.getState().setIncludesVat(true);
-      expect(useDirectorGuideStore.getState().formData.includesVat).toBe(true);
     });
 
     it('should set ytdSalary', () => {
@@ -406,7 +396,7 @@ describe('DirectorGuideStore', () => {
           region: 'rUK',
           monthlyIncome: 3000,
           monthlyExpenses: 1000,
-          contractStartMonth: 13, // Simulate stale/corrupt persisted state
+          contractStartMonth: 13, // Simulate a value outside the supported range
         },
       } as never);
 
@@ -680,11 +670,6 @@ describe('DirectorGuideStore', () => {
       expect(reverted.error).toBe('Calculation failed');
       expect(hasCurrentDirectorResults(reverted)).toBe(false);
 
-      const persisted = JSON.parse(localStorage.getItem(DIRECTOR_STORAGE_KEY) ?? '{}').state;
-      expect(persisted).not.toHaveProperty('calculatedFormData');
-      expect(persisted).not.toHaveProperty('calculatedDraftScenario');
-      expect(persisted).not.toHaveProperty('yourSetupDraft');
-
       actions.setMonthlyIncome(6000);
       actions.calculate();
       expect(useDirectorGuideStore.getState()).toMatchObject({
@@ -719,13 +704,6 @@ describe('DirectorGuideStore', () => {
       const state = useDirectorGuideStore.getState();
       expect(state.inputErrors).toEqual({});
       expect(state.inputRevision).toBe(before + 1);
-    });
-
-    it('does not persist input errors', () => {
-      useDirectorGuideStore.getState().setInputError('revenue', INVALID);
-      const persisted = JSON.parse(localStorage.getItem(DIRECTOR_STORAGE_KEY) ?? '{}');
-      expect(persisted.state).toBeDefined();
-      expect(persisted.state.inputErrors).toBeUndefined();
     });
   });
 
@@ -764,150 +742,6 @@ describe('DirectorGuideStore', () => {
       expect(state.formData.otherIncome).toBe(0);
       expect(state.formData.studentLoanPlans).toEqual([]);
       expect(state.strategyComparison).toBeNull();
-    });
-  });
-
-  describe('Persisted State Hydration Guards', () => {
-    it('restores older monthly figures with blank commitments and remembers new amounts as drafts', async () => {
-      localStorage.setItem(
-        DIRECTOR_STORAGE_KEY,
-        JSON.stringify({
-          state: { formData: { mode: 'monthly', cashInBank: 8500 } },
-          version: 4,
-        }),
-      );
-      await rememberFigures(true);
-      await useDirectorGuideStore.persist.rehydrate();
-      const store = useDirectorGuideStore.getState();
-      expect(store.formData.cashInBank).toBe(8500);
-      expect(store.formData.additionalCommittedCash).toBeUndefined();
-
-      store.setAdditionalCommittedCash(1500.25);
-      const saved = localStorage.getItem(DIRECTOR_STORAGE_KEY) ?? '';
-      store.reset();
-      expect(useDirectorGuideStore.getState().formData.additionalCommittedCash).toBeUndefined();
-      localStorage.setItem(DIRECTOR_STORAGE_KEY, saved);
-      await useDirectorGuideStore.persist.rehydrate();
-      expect(useDirectorGuideStore.getState()).toMatchObject({
-        formData: { mode: 'monthly', cashInBank: 8500, additionalCommittedCash: 1500.25 },
-        calculatedFormData: null,
-      });
-    });
-
-    it('restores a saved named draft on a fresh visit without replacing live exploration', async () => {
-      const store = useDirectorGuideStore.getState();
-      store.setSelectedStrategy('allSalary');
-      const saved = localStorage.getItem(DIRECTOR_STORAGE_KEY) ?? '';
-      store.reset();
-      localStorage.setItem(DIRECTOR_STORAGE_KEY, saved);
-      await useDirectorGuideStore.persist.rehydrate();
-      expect(useDirectorGuideStore.getState().selectedStrategy).toBe('allSalary');
-
-      store.setSelectedStrategy('optimalMix');
-      store.setSliderSalary(24000);
-      store.setProfitWhatIfPercent(-45);
-      store.setObjective('minimizeNI');
-      localStorage.setItem(DIRECTOR_STORAGE_KEY, saved);
-      await useDirectorGuideStore.persist.rehydrate();
-      expect(useDirectorGuideStore.getState()).toMatchObject({
-        selectedStrategy: 'optimalMix',
-        sliderSalary: 24000,
-        profitWhatIfPercent: -45,
-        objective: 'minimizeNI',
-        calculatedExploration: null,
-      });
-    });
-
-    it('restores legacy figures without guessing a year for a saved month and day', async () => {
-      localStorage.setItem(
-        DIRECTOR_STORAGE_KEY,
-        JSON.stringify({
-          state: {
-            formData: { revenue: 45000, yearEndMonth: 'other', yearEndCustom: '06-30' },
-          },
-          version: 4,
-        }),
-      );
-
-      rememberFigures(true);
-      await useDirectorGuideStore.persist.rehydrate();
-
-      expect(useDirectorGuideStore.getState().formData).toMatchObject({
-        revenue: 45000,
-        accountingPeriodEnd: '',
-      });
-    });
-
-    it('should ignore tampered persisted form data that fails schema validation', async () => {
-      useDirectorGuideStore.getState().setMonthlyIncome(2500);
-
-      localStorage.setItem(
-        DIRECTOR_STORAGE_KEY,
-        JSON.stringify({
-          state: {
-            formData: {
-              mode: 'monthly',
-              monthlyIncome: 4000,
-              contractStartMonth: 13,
-            },
-            selectedStrategy: 'allDividends',
-            _savedAt: Date.now(),
-            _taxYear: DIRECTOR_TAX_YEARS[0],
-          },
-          version: 4,
-        }),
-      );
-
-      rememberFigures(true);
-      await useDirectorGuideStore.persist.rehydrate();
-
-      const state = useDirectorGuideStore.getState();
-      expect(state.formData.monthlyIncome).toBe(2500);
-      expect(state.selectedStrategy).toBeNull();
-    });
-
-    it('should sanitize disallowed student loan plans from persisted state', async () => {
-      localStorage.setItem(
-        DIRECTOR_STORAGE_KEY,
-        JSON.stringify({
-          state: {
-            formData: {
-              studentLoanPlans: ['plan1', 'plan5'],
-            },
-            _savedAt: Date.now(),
-            _taxYear: DIRECTOR_TAX_YEARS[0],
-          },
-          version: 4,
-        }),
-      );
-
-      rememberFigures(true);
-      await useDirectorGuideStore.persist.rehydrate();
-
-      expect(useDirectorGuideStore.getState().formData.studentLoanPlans).toEqual(['plan1']);
-    });
-
-    it('should ignore persisted state from the wrong tax year', async () => {
-      useDirectorGuideStore.getState().setRevenue(12345);
-
-      localStorage.setItem(
-        DIRECTOR_STORAGE_KEY,
-        JSON.stringify({
-          state: {
-            formData: {
-              revenue: 99999,
-            },
-            _savedAt: Date.now(),
-            _taxYear: '1900-1901',
-          },
-          version: 4,
-        }),
-      );
-
-      rememberFigures(true);
-      await useDirectorGuideStore.persist.rehydrate();
-
-      expect(useDirectorGuideStore.getState().formData.revenue).toBe(12345);
     });
   });
 });

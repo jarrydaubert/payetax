@@ -1,4 +1,3 @@
-import { rememberFigures } from '@/lib/figureStorage';
 /**
  * Calculator Store Validation Tests
  *
@@ -26,13 +25,9 @@ jest.mock('@/lib/sentry', () => ({
 import { setNodeEnv } from '@/test/env';
 import { useCalculatorStore } from '../calculatorStore';
 
-const CALCULATOR_STORAGE_KEY = 'tax-calculator-storage';
-
 describe('Calculator Store Validation', () => {
   beforeEach(() => {
-    // Reset store to initial state
-    const { init } = useCalculatorStore.getState();
-    init?.();
+    useCalculatorStore.getState().reset();
   });
 
   describe('setSalary', () => {
@@ -593,122 +588,6 @@ describe('Calculator Store Validation', () => {
 
       setPayNoNI(true);
       expect(useCalculatorStore.getState().input.payNoNI).toBe(true);
-    });
-  });
-
-  describe('Persisted State Hydration Guards', () => {
-    beforeEach(() => {
-      localStorage.clear();
-      useCalculatorStore.getState().reset();
-    });
-
-    it('should ignore tampered persisted input that fails schema validation', async () => {
-      const store = useCalculatorStore.getState();
-      store.setSalary(42000);
-      store.setTaxCode('1257L');
-      const baselineTaxYear = useCalculatorStore.getState().input.taxYear;
-
-      localStorage.setItem(
-        CALCULATOR_STORAGE_KEY,
-        JSON.stringify({
-          state: {
-            input: { salary: -1, taxCode: 'BR' },
-            _savedAt: Date.now(),
-            _taxYear: baselineTaxYear,
-          },
-          version: 0,
-        }),
-      );
-
-      rememberFigures(true);
-      await useCalculatorStore.persist.rehydrate();
-
-      const hydrated = useCalculatorStore.getState().input;
-      expect(hydrated.salary).toBe(42000);
-      expect(hydrated.taxCode).toBe('1257L');
-    });
-
-    it.each([
-      [67, true],
-      [66, true],
-      [65, false],
-    ] as const)(
-      'restores a legacy remembered age of %i as reachedStatePensionAge=%s',
-      async (age, expected) => {
-        const baselineTaxYear = useCalculatorStore.getState().input.taxYear;
-        localStorage.setItem(
-          CALCULATOR_STORAGE_KEY,
-          JSON.stringify({
-            state: {
-              input: { salary: 30000, age },
-              _savedAt: Date.now(),
-              _taxYear: baselineTaxYear,
-            },
-            version: 0,
-          }),
-        );
-
-        rememberFigures(true);
-        await useCalculatorStore.persist.rehydrate();
-
-        const hydrated = useCalculatorStore.getState().input;
-        expect(hydrated.salary).toBe(30000);
-        expect(hydrated.reachedStatePensionAge).toBe(expected);
-        expect(hydrated).not.toHaveProperty('age');
-      },
-    );
-
-    it.each([
-      [{ reachedStatePensionAge: true }, true],
-      [{ reachedStatePensionAge: false, age: 67 }, false],
-      [{}, false],
-    ] as const)(
-      'restores remembered declaration %j as reachedStatePensionAge=%s',
-      async (declaration, expected) => {
-        const baselineTaxYear = useCalculatorStore.getState().input.taxYear;
-        localStorage.setItem(
-          CALCULATOR_STORAGE_KEY,
-          JSON.stringify({
-            state: {
-              input: { salary: 30000, ...declaration },
-              _savedAt: Date.now(),
-              _taxYear: baselineTaxYear,
-            },
-            version: 0,
-          }),
-        );
-
-        rememberFigures(true);
-        await useCalculatorStore.persist.rehydrate();
-
-        expect(useCalculatorStore.getState().input.reachedStatePensionAge).toBe(expected);
-      },
-    );
-
-    it('should ignore expired persisted snapshots', async () => {
-      const THIRTY_DAYS_AND_ONE_MS = 30 * 24 * 60 * 60 * 1000 + 1;
-      const store = useCalculatorStore.getState();
-      store.setSalary(30000);
-      const baselineTaxYear = useCalculatorStore.getState().input.taxYear;
-
-      localStorage.setItem(
-        CALCULATOR_STORAGE_KEY,
-        JSON.stringify({
-          state: {
-            input: { salary: 90000, taxCode: 'BR' },
-            _savedAt: Date.now() - THIRTY_DAYS_AND_ONE_MS,
-            _taxYear: baselineTaxYear,
-          },
-          version: 0,
-        }),
-      );
-
-      rememberFigures(true);
-      await useCalculatorStore.persist.rehydrate();
-
-      const hydrated = useCalculatorStore.getState().input;
-      expect(hydrated.salary).toBe(30000);
-      expect(hydrated.taxCode).toBe('');
     });
   });
 });

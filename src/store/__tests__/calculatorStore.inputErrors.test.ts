@@ -1,4 +1,3 @@
-import { clearFigures, rememberFigures } from '@/lib/figureStorage';
 // src/store/__tests__/calculatorStore.inputErrors.test.ts
 import { getBlockingInputErrors, incomeSourceAmountField } from '@/store/calculatorInputErrors';
 import { useCalculatorStore } from '@/store/calculatorStore';
@@ -7,8 +6,6 @@ const rejected = { text: '-500', error: 'Enter an amount of £0 or more.' };
 
 describe('calculatorStore rejected amount text', () => {
   beforeEach(() => {
-    clearFigures();
-    rememberFigures();
     useCalculatorStore.getState().reset();
   });
 
@@ -16,23 +13,6 @@ describe('calculatorStore rejected amount text', () => {
     useCalculatorStore.getState().setSalary(salary);
     useCalculatorStore.getState().calculate();
   };
-
-  it('does not persist or reconstruct a submitted result from saved figures', async () => {
-    useCalculatorStore.getState().setInputError('salary', rejected);
-    useCalculatorStore.getState().calculate();
-    expect(useCalculatorStore.getState().calculatedInput).toBeNull();
-    useCalculatorStore.getState().setInputError('salary', null);
-    calculateFor(30000);
-    const saved = JSON.parse(localStorage.getItem('tax-calculator-storage') ?? '{}');
-    expect(saved.state).not.toHaveProperty('calculatedInput');
-    expect(saved.state).not.toHaveProperty('results');
-    useCalculatorStore.getState().reset();
-    localStorage.setItem('tax-calculator-storage', JSON.stringify(saved));
-    await useCalculatorStore.persist.rehydrate();
-    expect(useCalculatorStore.getState().input.salary).toBe(30000);
-    expect(useCalculatorStore.getState().calculatedInput).toBeNull();
-    expect(useCalculatorStore.getState().results).toBeNull();
-  });
 
   it('refuses to use a draft with rejected text and retains the submitted calculation until recovery', () => {
     calculateFor(30000);
@@ -98,16 +78,6 @@ describe('calculatorStore rejected amount text', () => {
     const before = useCalculatorStore.getState().inputRevision;
     useCalculatorStore.getState().reset();
     expect(useCalculatorStore.getState().inputRevision).toBe(before + 1);
-    expect(window.localStorage.getItem('tax-calculator-storage') ?? '').not.toContain(
-      'inputRevision',
-    );
-  });
-
-  it('does not persist rejected text', () => {
-    useCalculatorStore.getState().setInputError('salary', rejected);
-    const persisted = window.localStorage.getItem('tax-calculator-storage') ?? '';
-    expect(persisted).not.toContain('inputErrors');
-    expect(persisted).not.toContain(rejected.error);
   });
 });
 

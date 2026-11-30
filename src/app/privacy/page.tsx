@@ -7,7 +7,7 @@ import { PrivacyPageContent } from './PrivacyPageContent';
 export const metadata = generateMetadata({
   title: 'Privacy Policy | PayeTax - Privacy-First Tax Calculations',
   description:
-    'How PayeTax handles browser-stored calculator inputs, emailed results, consent-based analytics and technical diagnostics.',
+    'How PayeTax handles calculator figures, emailed results, consent-based analytics and technical diagnostics.',
   pathname: '/privacy',
 });
 

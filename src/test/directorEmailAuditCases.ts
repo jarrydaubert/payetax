@@ -34,7 +34,6 @@ export const DIRECTOR_EMAIL_AUDIT_CASES: readonly DirectorEmailAuditCase[] = [
     form: { companyCarBIK: 5000, lossesBroughtForward: 10000 },
     blocked: false,
   },
-  { id: 'vat-flag', form: { includesVat: true }, blocked: false },
   { id: 'other-income', form: { otherIncome: 120000 }, blocked: false },
   { id: 'employment-allowance', form: { hasEmploymentAllowance: true }, blocked: true },
   {
