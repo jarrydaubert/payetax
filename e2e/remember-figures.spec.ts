@@ -200,7 +200,11 @@ test('Director legacy Restore is keyboard reachable and remembers the input acro
 }) => {
   await open(page, '/tools/director-guide');
   const snapshots = legacyFigureSnapshots(Date.now());
-  snapshots[directorKey].state.formData.includesVat = true;
+  Object.assign(snapshots[directorKey].state.formData, {
+    includesVat: true,
+    yourSetupSalary: 12570,
+    yourSetupDividends: 0,
+  });
   await page.evaluate((snapshots) => {
     for (const [key, snapshot] of Object.entries(snapshots)) {
       localStorage.setItem(key, JSON.stringify(snapshot));
@@ -237,17 +241,26 @@ test('Director legacy Restore is keyboard reachable and remembers the input acro
     ),
   ).toBeVisible();
   await expect(page.getByRole('checkbox', { name: /revenue includes VAT/i })).toHaveCount(0);
-  const notes = page.getByTestId('director-estimate-notes');
-  await expect(notes).toHaveCount(0);
+  const checks = page.getByRole('region', { name: 'Checks before you act' });
+  await expect(checks).toHaveCount(0);
   await page.getByTestId('director-expenses-input').filter({ visible: true }).fill('20000');
   await page.getByTestId('director-region-select').filter({ visible: true }).click();
   await page.getByRole('option', { name: 'England, Wales, or Northern Ireland' }).press('Enter');
   await page.getByRole('button', { name: 'Calculate', exact: true }).click();
-  await expect(notes).toContainText('An earlier entry was marked as including VAT.');
-  await expect(notes).toContainText(
+  await expect(checks).toBeVisible();
+  await expect(checks).toContainText('An earlier entry was marked as including VAT.');
+  await expect(checks).toContainText(
     'Check that the sales figure for this estimate excludes any VAT you charged.',
   );
   await expect(revenue(page)).toHaveValue('£87,654.32');
+  await page.getByRole('button', { name: 'Edit current pay' }).press('Enter');
+  await expect(page.locator('summary').filter({ hasText: 'Compare my current pay' })).toBeFocused();
+  await expect(
+    page.getByRole('textbox', { name: 'Expected full-year salary from this company' }),
+  ).toHaveValue('£12,570');
+  await expect(
+    page.getByRole('textbox', { name: 'Expected full-year dividends from this company' }),
+  ).toHaveValue('£0');
 });
 
 test('Director and PAYE tabs clear live figures and cannot recreate erased snapshots @critical', async ({
