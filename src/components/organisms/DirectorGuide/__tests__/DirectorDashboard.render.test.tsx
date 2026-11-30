@@ -1,5 +1,5 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
-import type { ReactNode } from 'react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import type { ReactNode, Ref } from 'react';
 import { trackGuideReset } from '@/lib/directorGuideAnalytics';
 import { useDirectorGuideStore } from '@/store/directorGuideStore';
 import { DirectorDashboard } from '../DirectorDashboard';
@@ -18,17 +18,35 @@ jest.mock('@/components/molecules/DirectorGuide/calculator', () => ({
   KeyDates: () => <div>Key Dates</div>,
   PensionGapWarning: () => <div>Pension Gap Warning</div>,
   SalarySlider: () => <div>Salary Slider</div>,
-  StrategyComparisonTable: () => <div>Strategy Comparison</div>,
+  StrategyComparisonTable: ({ onEditCurrentPay }: { onEditCurrentPay: () => void }) => (
+    <div>
+      <p>Strategy Comparison</p>
+      <button type='button' onClick={onEditCurrentPay}>
+        Compare my current pay
+      </button>
+    </div>
+  ),
   TaxPots: () => <div>Tax Pots</div>,
 }));
 
 jest.mock('@/components/molecules/DirectorGuide/dashboard', () => ({
   DetailCards: () => <div>Detail Cards</div>,
   DirectorWarnings: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
-  InputsPanel: ({ onReset }: { onReset: () => void }) => (
-    <button type='button' onClick={onReset}>
-      Inputs Panel
-    </button>
+  InputsPanel: ({
+    onReset,
+    currentPayRef,
+  }: {
+    onReset: () => void;
+    currentPayRef: Ref<HTMLDetailsElement>;
+  }) => (
+    <>
+      <button type='button' onClick={onReset}>
+        Inputs Panel
+      </button>
+      <details ref={currentPayRef}>
+        <summary>Compare my current pay</summary>
+      </details>
+    </>
   ),
   RecommendationHero: () => <div>Recommendation Hero</div>,
   SurvivalModePanel: () => <div data-testid='director-survival-mode'>Survival Mode</div>,
@@ -138,6 +156,41 @@ describe('DirectorDashboard (normal mode)', () => {
     expect(screen.getByText('Recommendation Hero')).toBeInTheDocument();
     expect(screen.getByText('Strategy Comparison')).toBeInTheDocument();
     expect(screen.getByText(/Save this breakdown for your records/i)).toBeInTheDocument();
+  });
+
+  it('opens and focuses the current-pay form from the submitted comparison', () => {
+    setCurrentResult(80000);
+    render(<DirectorDashboard />);
+
+    const comparison = screen.getByRole('region', { name: 'Strategy comparison' });
+    const summary = screen.getByText('Compare my current pay', { selector: 'summary' });
+    const scroll = jest.fn();
+    Object.defineProperty(summary, 'scrollIntoView', { value: scroll });
+    expect(summary.closest('details')).not.toHaveAttribute('open');
+
+    fireEvent.click(within(comparison).getByRole('button', { name: 'Compare my current pay' }));
+
+    expect(summary.closest('details')).toHaveAttribute('open');
+    expect(summary).toHaveFocus();
+    expect(scroll).toHaveBeenCalledWith({ block: 'center' });
+    expect(screen.getByRole('heading', { name: 'Your results' })).toBeVisible();
+  });
+
+  it('returns focus to the form and withholds the annual answer when planning monthly cash', () => {
+    setCurrentResult(80000);
+    render(<DirectorDashboard />);
+
+    const heading = screen.getByRole('heading', { name: 'Your numbers' });
+    const scroll = jest.fn();
+    Object.defineProperty(heading, 'scrollIntoView', { value: scroll });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Plan company cash' }));
+
+    expect(heading).toHaveFocus();
+    expect(scroll).toHaveBeenCalledWith({ block: 'start' });
+    expect(useDirectorGuideStore.getState().formData.mode).toBe('monthly');
+    expect(screen.queryByRole('heading', { name: 'Your results' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Email My Results' })).not.toBeInTheDocument();
   });
 
   it('explains the separate PAYE basis and flags when earnings may need to be combined', () => {
