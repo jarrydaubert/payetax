@@ -154,7 +154,7 @@ describe('DirectorGuide InputsPanel', () => {
     render(<InputsPanel />);
 
     fireEvent.click(screen.getByText('Adjust figures and options'));
-    fireEvent.click(screen.getByText('Scenario options and existing pay'));
+    fireEvent.click(screen.getByText('Scenario options'));
     fireEvent.click(screen.getByText('Company adjustments'));
 
     const included = screen.getByRole('checkbox', {
@@ -180,7 +180,7 @@ describe('DirectorGuide InputsPanel', () => {
 
     expect(screen.getByText('Amounts already taken')).toBeVisible();
     expect(screen.getByText('Income and payroll')).toBeVisible();
-    expect(screen.getByText('Scenario options and existing pay')).toBeVisible();
+    expect(screen.getByText('Scenario options')).toBeVisible();
   });
 
   it('shows hidden detailed inputs when the closed disclosure contains active values', () => {
@@ -189,6 +189,7 @@ describe('DirectorGuide InputsPanel', () => {
       formData: {
         ...current.formData,
         otherIncome: 5000,
+        yourSetupSalary: 40000,
         studentLoanPlans: ['plan1'],
         pensionContribution: 2500,
       },
@@ -204,6 +205,7 @@ describe('DirectorGuide InputsPanel', () => {
 
     const state = useDirectorGuideStore.getState().formData;
     expect(state.otherIncome).toBe(0);
+    expect(state.yourSetupSalary).toBe(40000);
     expect(state.studentLoanPlans).toEqual([]);
     expect(state.pensionContribution).toBe(0);
   });
@@ -316,13 +318,15 @@ describe('DirectorGuide InputsPanel', () => {
     expect(useDirectorGuideStore.getState().formData.revenue).toBeUndefined();
   });
 
-  it('uses explicit apply/reset/clear controls for Compare My Setup', () => {
+  it('uses explicit apply/reset/clear controls for Compare my current pay', () => {
     render(<InputsPanel />);
     fireEvent.click(screen.getByText('Adjust figures and options'));
-    fireEvent.click(screen.getByText('Scenario options and existing pay'));
+    fireEvent.click(screen.getByText('Compare my current pay'));
 
-    fireEvent.change(screen.getByLabelText('Your Current Salary'), { target: { value: '12000' } });
-    fireEvent.change(screen.getByLabelText('Your Current Dividends'), {
+    fireEvent.change(screen.getByLabelText('Expected full-year salary from this company'), {
+      target: { value: '12000' },
+    });
+    fireEvent.change(screen.getByLabelText('Expected full-year dividends from this company'), {
       target: { value: '18000' },
     });
 
@@ -331,16 +335,20 @@ describe('DirectorGuide InputsPanel', () => {
     expect(form.yourSetupSalary).toBeUndefined();
     expect(form.yourSetupDividends).toBeUndefined();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Apply to comparison' }));
     form = useDirectorGuideStore.getState().formData;
     expect(form.yourSetupSalary).toBe(12000);
     expect(form.yourSetupDividends).toBe(18000);
 
-    fireEvent.change(screen.getByLabelText('Your Current Salary'), { target: { value: '13000' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Reset Draft' }));
-    expect(screen.getByLabelText('Your Current Salary')).toHaveValue('£12,000');
+    fireEvent.change(screen.getByLabelText('Expected full-year salary from this company'), {
+      target: { value: '13000' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Discard changes' }));
+    expect(screen.getByLabelText('Expected full-year salary from this company')).toHaveValue(
+      '£12,000',
+    );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Clear' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Clear comparison' }));
     form = useDirectorGuideStore.getState().formData;
     expect(form.yourSetupSalary).toBeUndefined();
     expect(form.yourSetupDividends).toBeUndefined();
@@ -503,22 +511,22 @@ describe('DirectorGuide InputsPanel', () => {
     it('exposes a decimal keypad on every currency field', () => {
       render(<InputsPanel />);
       fireEvent.click(screen.getByText('Adjust figures and options'));
-      fireEvent.click(screen.getByText('Scenario options and existing pay'));
+      fireEvent.click(screen.getByText('Compare my current pay'));
       fireEvent.click(screen.getByText('Company adjustments'));
 
       for (const label of [
         'Annual Revenue',
         'Business Expenses',
-        'YTD Salary',
-        'YTD Dividends',
+        'Salary already paid this tax year',
+        'Dividends already paid this tax year',
         'Other Drawings',
         'Other Personal Income',
         'Employer Pension',
         'Company Car BIK',
         'Losses Brought Forward',
         'Minimum Salary',
-        'Your Current Salary',
-        'Your Current Dividends',
+        'Expected full-year salary from this company',
+        'Expected full-year dividends from this company',
       ]) {
         expect(screen.getByLabelText(label)).toHaveAttribute('inputmode', 'decimal');
       }
@@ -530,7 +538,7 @@ describe('DirectorGuide InputsPanel', () => {
       await user.click(screen.getByText('Adjust figures and options'));
 
       await user.click(screen.getByText('Amounts already taken'));
-      const ytdSalary = screen.getByLabelText('YTD Salary');
+      const ytdSalary = screen.getByLabelText('Salary already paid this tax year');
       await user.clear(ytdSalary);
       await user.paste('£1,500.25');
       expect(formData().ytdSalary).toBe(1500.25);
@@ -597,7 +605,7 @@ describe('DirectorGuide InputsPanel', () => {
       await user.click(screen.getByText('Adjust figures and options'));
 
       await user.click(screen.getByText('Amounts already taken'));
-      await user.type(screen.getByLabelText('YTD Salary'), '-250', {
+      await user.type(screen.getByLabelText('Salary already paid this tax year'), '-250', {
         initialSelectionStart: 0,
         initialSelectionEnd: 2,
       });
@@ -607,7 +615,7 @@ describe('DirectorGuide InputsPanel', () => {
       expect(screen.getByTestId('director-hidden-input-error')).toBeInTheDocument();
 
       await user.click(screen.getByText('Adjust figures and options'));
-      expect(screen.getByLabelText('YTD Salary')).toHaveValue('-250');
+      expect(screen.getByLabelText('Salary already paid this tax year')).toHaveValue('-250');
       expect(screen.getByText(CURRENCY_INPUT_ERRORS.negative)).toBeInTheDocument();
     });
 
@@ -677,13 +685,13 @@ describe('DirectorGuide InputsPanel', () => {
       expect(useDirectorGuideStore.getState().inputErrors).toEqual({});
     });
 
-    it.each(['Reset Draft', 'Clear'])(
+    it.each(['Discard changes', 'Clear comparison'])(
       'discards invalid setup text on %s even when the input retains focus',
       (action) => {
         render(<InputsPanel />);
         fireEvent.click(screen.getByText('Adjust figures and options'));
-        fireEvent.click(screen.getByText('Scenario options and existing pay'));
-        const salary = screen.getByLabelText('Your Current Salary');
+        fireEvent.click(screen.getByText('Compare my current pay'));
+        const salary = screen.getByLabelText('Expected full-year salary from this company');
         fireEvent.focus(salary);
         fireEvent.change(salary, { target: { value: '-12' } });
         expect(useDirectorGuideStore.getState().inputErrors.yourSetupSalary?.text).toBe('-12');
@@ -691,32 +699,37 @@ describe('DirectorGuide InputsPanel', () => {
         // Some pointer interactions do not move focus away from the text field.
         fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${action}$`) }));
 
-        expect(screen.getByLabelText('Your Current Salary')).toHaveValue('');
+        expect(screen.getByLabelText('Expected full-year salary from this company')).toHaveValue(
+          '',
+        );
         expect(useDirectorGuideStore.getState().inputErrors.yourSetupSalary).toBeUndefined();
       },
     );
 
-    it('disables Apply in Compare My Setup while a draft amount is invalid', async () => {
+    it('disables Apply in Compare my current pay while a draft amount is invalid', async () => {
       const user = userEvent.setup();
       render(<InputsPanel />);
-      await user.click(screen.getByText('Adjust figures and options'));
+      await user.click(screen.getByText('Compare my current pay'));
 
-      const salary = screen.getByLabelText('Your Current Salary');
+      const salary = screen.getByLabelText('Expected full-year salary from this company');
       await user.type(salary, '12,570.50');
-      expect(screen.getByRole('button', { name: 'Apply' })).toBeEnabled();
+      expect(screen.getByRole('button', { name: 'Apply to comparison' })).toBeEnabled();
 
       await user.clear(salary);
       await user.type(salary, '-12');
       await user.tab();
-      expect(screen.getByRole('button', { name: 'Apply' })).toBeDisabled();
+      expect(screen.getByRole('button', { name: 'Apply to comparison' })).toBeDisabled();
       expect(screen.getByText(CURRENCY_INPUT_ERRORS.negative)).toBeInTheDocument();
 
-      await user.click(screen.getByRole('button', { name: 'Reset Draft' }));
-      expect(screen.getByLabelText('Your Current Salary')).toHaveValue('');
+      await user.click(screen.getByRole('button', { name: 'Discard changes' }));
+      expect(screen.getByLabelText('Expected full-year salary from this company')).toHaveValue('');
       expect(screen.queryByText(CURRENCY_INPUT_ERRORS.negative)).not.toBeInTheDocument();
 
-      await user.type(screen.getByLabelText('Your Current Salary'), '12570.5');
-      await user.click(screen.getByRole('button', { name: 'Apply' }));
+      await user.type(
+        screen.getByLabelText('Expected full-year salary from this company'),
+        '12570.5',
+      );
+      await user.click(screen.getByRole('button', { name: 'Apply to comparison' }));
       expect(formData().yourSetupSalary).toBe(12570.5);
     });
   });

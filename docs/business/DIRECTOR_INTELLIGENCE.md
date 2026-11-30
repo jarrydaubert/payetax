@@ -112,8 +112,8 @@ Warnings:
 - Dual what-if controls stay available and outputs stay consistent across cards and tables.
 - Quick Start reveals only the minimum required inputs first, with advanced detail available below.
 - Company cost includes estimated Class 1A NI on benefits in kind.
-- `Your Setup` is always visible, even when empty.
-- `Your Setup` editing is explicit and user-controlled (`Apply`, `Reset`, `Clear`).
+- **Compare my current pay** is available directly before Calculate and from the annual comparison in either mode. The comparison row appears after a full-year salary or dividend total has been submitted.
+- Use **Apply to comparison** to accept the full-year figures into the form, then **Calculate** to submit them. **Discard changes** restores the previously applied values. **Clear comparison** removes the full-year figures. Enter amounts already paid separately.
 - Monthly mode preserves annual-mode strategy comparison while adding safe-draw guidance.
 
 ## Regression Anchors

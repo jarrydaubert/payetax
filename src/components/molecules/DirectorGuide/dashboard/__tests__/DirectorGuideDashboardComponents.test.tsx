@@ -2,7 +2,6 @@ import { render, screen } from '@testing-library/react';
 import { calculateSalaryScenario } from '@/lib/tax/strategyComparison';
 import { useDirectorGuideStore } from '@/store/directorGuideStore';
 import { DetailCards } from '../DetailCards';
-import { SummaryCards } from '../SummaryCards';
 
 jest.mock('@/lib/tax/strategyComparison', () => {
   const actual = jest.requireActual('@/lib/tax/strategyComparison');
@@ -113,46 +112,6 @@ describe('Director Intelligence dashboard components', () => {
     });
   });
 
-  describe('SummaryCards', () => {
-    it('renders placeholders when no results', () => {
-      render(<SummaryCards />);
-      expect(screen.getByLabelText('Financial summary')).toBeInTheDocument();
-      expect(screen.getAllByText('—').length).toBeGreaterThan(0);
-    });
-
-    it('renders values when comparison exists', () => {
-      setStoreState({ strategyComparison: createComparison() as never });
-
-      const { container } = render(<SummaryCards />);
-      const summary = screen.getByLabelText('Financial summary');
-      expect(screen.getByText('Average Monthly Take-Home')).toBeInTheDocument();
-      expect(screen.getByText('Annual Dividends')).toBeInTheDocument();
-      expect(summary.className).toContain('auto-fit');
-      expect(container.querySelector('.text-gradient-brand')).not.toBeInTheDocument();
-      expect(container.querySelector('[class*="bg-gradient"]')).not.toBeInTheDocument();
-    });
-
-    it('keeps the recommendation when a slider value exists', () => {
-      setStoreState({ strategyComparison: createComparison() as never, sliderSalary: 20000 });
-
-      render(<SummaryCards />);
-      expect(mockCalculateSalaryScenario).not.toHaveBeenCalled();
-    });
-
-    it('shows the cash-limited monthly draw, including zero', () => {
-      const current = useDirectorGuideStore.getState();
-      setStoreState({
-        strategyComparison: createComparison() as never,
-        formData: { ...current.formData, mode: 'monthly' },
-      });
-
-      render(<SummaryCards monthlyDraw={0} />);
-      expect(
-        screen.getByRole('article', { name: 'Estimated draw this month of £0' }),
-      ).toBeVisible();
-    });
-  });
-
   describe('DetailCards', () => {
     it('renders the company and personal workings', () => {
       setStoreState({ strategyComparison: createComparison() as never });
@@ -160,7 +119,9 @@ describe('Director Intelligence dashboard components', () => {
       render(<DetailCards />);
       expect(screen.getByText('Personal Take-Home')).toBeInTheDocument();
       expect(screen.getByText('Dividend Breakdown')).toBeInTheDocument();
-      expect(screen.getByRole('heading', { name: 'Corporation Tax' })).toBeInTheDocument();
+      expect(
+        screen.getByText('Corporation Tax', { exact: true, selector: 'h4' }),
+      ).toBeInTheDocument();
       expect(screen.getByText('Company Allocation')).toBeInTheDocument();
     });
 

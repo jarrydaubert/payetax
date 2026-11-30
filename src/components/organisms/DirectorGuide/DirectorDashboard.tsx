@@ -9,14 +9,15 @@ import {
   TaxPots,
 } from '@/components/molecules/DirectorGuide/calculator';
 import { useActiveDirectorScenario } from '@/components/molecules/DirectorGuide/calculator/useActiveDirectorScenario';
+import { DirectorPeriodLink } from '@/components/molecules/DirectorGuide/DirectorPeriodLink';
 import {
   DetailCards,
   DirectorWarnings,
   InputsPanel,
   RecommendationHero,
-  SummaryCards,
   SurvivalModePanel,
 } from '@/components/molecules/DirectorGuide/dashboard';
+import { MonthlyDirectorAnswer } from '@/components/molecules/DirectorGuide/dashboard/MonthlyDirectorAnswer';
 import { EmailResultsDialog } from '@/components/molecules/DirectorGuide/EmailResultsDialog';
 import { useDirectorEmailUnavailableReason } from '@/components/molecules/DirectorGuide/useDirectorEmailUnavailableReason';
 import {
@@ -26,9 +27,9 @@ import {
 } from '@/components/molecules/FigureStorageControls';
 import { Button } from '@/components/ui/button';
 import { TooltipProvider } from '@/components/ui/tooltip';
-import { formatCurrencyInputValue } from '@/lib/currencyInput';
 import {
   DIRECTOR_ANNUAL_COMPANY_BASIS,
+  DIRECTOR_BUDGET_NOTE,
   DIRECTOR_CURRENT_PERSONAL_TAX_BASIS,
   DIRECTOR_MONTHLY_COMPANY_BASIS,
 } from '@/lib/directorFinancialPresentation';
@@ -39,7 +40,7 @@ import {
 } from '@/lib/directorGuideAnalytics';
 import { useFigureStorage } from '@/lib/figureStorage';
 import { calculateSafeMonthlyDraw } from '@/lib/tax';
-import { cn, formatCurrency } from '@/lib/utils';
+import { formatCurrency } from '@/lib/utils';
 import type { DirectorEmailInput } from '@/lib/validation/emailValidation';
 import {
   type DirectorGuideMode,
@@ -53,6 +54,8 @@ import {
   useSubmittedDirectorForm,
 } from '@/store/directorGuideStore';
 
+const projectionMonth = new Intl.DateTimeFormat('en-GB', { month: 'long', timeZone: 'UTC' });
+
 const shortcutClass =
   'flex min-h-11 items-center gap-2 py-2 text-left text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring';
 
@@ -60,13 +63,14 @@ export function DirectorDashboard() {
   const emailUnavailableId = useId();
   const inputsHeading = useRef<HTMLHeadingElement>(null);
   const storageControls = useRef<HTMLDivElement>(null);
+  const currentPayDisclosure = useRef<HTMLDetailsElement>(null);
   const hasLegacyFigures = useFigureStorage((state) => state.legacy);
   const resultsHeading = useRef<HTMLHeadingElement>(null);
   const [emailDialogOpen, setEmailDialogOpen] = useState(false);
   const formData = useSubmittedDirectorForm();
   const comparison = useStrategyComparison();
   const monthlyModeOutput = useMonthlyModeOutput();
-  const { activeScenario, financials, isProfitWhatIfActive } = useActiveDirectorScenario();
+  const { activeScenarioName, financials, profitWhatIfPercent } = useActiveDirectorScenario();
   const hasInputErrors = useHasDirectorInputErrors();
   const calculationError = useDirectorError();
   const hasPreviousSubmission = useDirectorGuideStore((state) => state.strategyComparison !== null);
@@ -147,10 +151,23 @@ export function DirectorDashboard() {
     }
   }, [calculate]);
 
-  const openCalculator = (mode: DirectorGuideMode) => {
-    setMode(mode);
+  const focusInputs = () => {
     inputsHeading.current?.focus({ preventScroll: true });
     inputsHeading.current?.scrollIntoView({ block: 'start' });
+  };
+
+  const openCalculator = (mode: DirectorGuideMode) => {
+    setMode(mode);
+    focusInputs();
+  };
+
+  const editCurrentPay = () => {
+    const disclosure = currentPayDisclosure.current;
+    if (!disclosure) return;
+    disclosure.open = true;
+    const summary = disclosure.querySelector('summary');
+    summary?.focus({ preventScroll: true });
+    summary?.scrollIntoView({ block: 'center' });
   };
 
   // Track results shown (once per session, when comparison first becomes available)
@@ -171,8 +188,56 @@ export function DirectorDashboard() {
   const hasComparison = Boolean(comparison && formData);
   const isSurvivalMode = Boolean(comparison && comparison.grossProfit <= 0);
   const companyShortfall =
-    activeScenario?.companyShortfall ?? comparison?.strategies.allDividends.companyShortfall ?? 0;
+    financials?.scenario.companyShortfall ??
+    comparison?.strategies.allDividends.companyShortfall ??
+    0;
   const mix = comparison?.strategies.optimalMix;
+  const minimumShortfall = mix?.minimumSalaryShortfall ?? 0;
+  const isMonthly = formData?.mode === 'monthly';
+  const decisionChecks = (
+    <DirectorWarnings monthlyDraw={monthlyDraw}>
+      {(formData?.includesVat ||
+        companyShortfall > 0 ||
+        minimumShortfall > 0 ||
+        formData?.hasOtherPAYEEmployment ||
+        (formData?.pensionContribution ?? 0) > 0) && (
+        <div className='space-y-2 border-l-2 border-warning bg-warning/10 px-2.5 py-1.5 text-sm'>
+          {formData?.includesVat && (
+            <p>
+              <strong>Check saved sales.</strong> An earlier entry was marked as including VAT.
+              Check that the sales figure for this estimate excludes any VAT you charged.
+            </p>
+          )}
+          {companyShortfall > 0 && (
+            <p>
+              <strong>Class 1A National Insurance shortfall.</strong> Available company profit falls
+              short of the bill by {formatCurrency(companyShortfall)}. The full-year strategies have
+              £0 available for salary or dividends. Check company funds and payroll records.
+            </p>
+          )}
+          {mix && minimumShortfall > 0 && (
+            <p>
+              <strong>Minimum salary shortfall.</strong> The highest affordable salary is{' '}
+              {formatCurrency(mix.salary)}, which falls {formatCurrency(minimumShortfall)} short of
+              your minimum. Review your minimum against the company budget.
+            </p>
+          )}
+          {formData?.hasOtherPAYEEmployment && (
+            <p>
+              <strong>Other employment.</strong> This estimate treats your other job separately for
+              National Insurance. Check with payroll if earnings must be combined.
+            </p>
+          )}
+          {(formData?.pensionContribution ?? 0) > 0 && (
+            <p>
+              <strong>Pension allowance.</strong> Check contributions across all your pensions. This
+              estimate excludes any personal charge for exceeding your available allowance.
+            </p>
+          )}
+        </div>
+      )}
+    </DirectorWarnings>
+  );
 
   useEffect(() => {
     if (!canEmail) setEmailDialogOpen(false);
@@ -186,7 +251,7 @@ export function DirectorDashboard() {
 
   return (
     <TooltipProvider>
-      <div className='mx-auto w-full max-w-5xl px-4 pt-4 sm:px-8 sm:pt-10'>
+      <div className='mx-auto w-full max-w-6xl px-4 pt-4 sm:px-8 sm:pt-10'>
         <header className='mb-4 sm:mb-7'>
           <h1 className='font-display text-3xl leading-none font-semibold tracking-tight text-foreground sm:text-5xl'>
             Director Intelligence
@@ -212,17 +277,16 @@ export function DirectorDashboard() {
             Check my figures <ArrowDown aria-hidden='true' className='size-3.5 shrink-0' />
           </a>
         </nav>
-        {/* biome-ignore lint/correctness/useUniqueElementIds: Stable target for editing and guidance links. */}
         <section
-          id='director-calculator'
-          tabIndex={-1}
           className='rounded-sm border border-border bg-card px-3 py-4 sm:p-6'
           aria-label='Director calculator'
         >
+          {/* biome-ignore lint/correctness/useUniqueElementIds: Stable target for returning to the form. */}
           <h2
+            id='director-calculator'
             ref={inputsHeading}
             tabIndex={-1}
-            className='mb-2 text-xl leading-tight font-semibold sm:text-2xl'
+            className='mb-2 scroll-mt-20 text-xl leading-tight font-semibold sm:text-2xl'
           >
             Your numbers
           </h2>
@@ -242,7 +306,11 @@ export function DirectorDashboard() {
               Review saved figures
             </Button>
           )}
-          <InputsPanel onReset={handleReset} onCalculate={handleCalculate} />
+          <InputsPanel
+            currentPayRef={currentPayDisclosure}
+            onReset={handleReset}
+            onCalculate={handleCalculate}
+          />
           <div ref={storageControls} className='mt-4'>
             <FigureStorageControls />
           </div>
@@ -260,12 +328,12 @@ export function DirectorDashboard() {
             </p>
           )}
           {hasComparison && formData ? (
-            <div className='space-y-6'>
+            <div className='space-y-4'>
               <div className='flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2'>
                 <h2
                   ref={resultsHeading}
                   tabIndex={-1}
-                  className='font-display text-3xl leading-tight font-semibold sm:text-4xl'
+                  className='font-display scroll-mt-20 text-3xl leading-tight font-semibold sm:text-4xl'
                 >
                   Your results
                 </h2>
@@ -281,179 +349,104 @@ export function DirectorDashboard() {
                 </div>
               </div>
               <p className='text-sm text-muted-foreground'>
-                {formData.mode === 'monthly'
-                  ? DIRECTOR_MONTHLY_COMPANY_BASIS
-                  : DIRECTOR_ANNUAL_COMPANY_BASIS}{' '}
-                {DIRECTOR_CURRENT_PERSONAL_TAX_BASIS}
+                {formData.region === 'scotland'
+                  ? 'Scotland.'
+                  : 'England, Wales or Northern Ireland.'}{' '}
+                {isMonthly ? DIRECTOR_MONTHLY_COMPANY_BASIS : DIRECTOR_ANNUAL_COMPANY_BASIS}{' '}
+                {DIRECTOR_CURRENT_PERSONAL_TAX_BASIS}{' '}
+                {profitWhatIfPercent !== 0 &&
+                  `Submitted what-if: company profit ${profitWhatIfPercent > 0 ? '+' : ''}${profitWhatIfPercent}%.`}{' '}
+                <DirectorPeriodLink />
               </p>
-              {(formData.includesVat ||
-                formData.hasOtherPAYEEmployment ||
-                formData.pensionContribution > 0) && (
-                <section
-                  aria-label='About this estimate'
-                  className='space-y-2 rounded-sm border border-border bg-card p-4 text-sm text-muted-foreground'
-                  data-testid='director-estimate-notes'
-                >
-                  {formData.includesVat && (
-                    <p>
-                      An earlier entry was marked as including VAT. Check that the sales figure for
-                      this estimate excludes any VAT you charged.
-                    </p>
-                  )}
-                  {formData.hasOtherPAYEEmployment && (
-                    <p>
-                      This estimate applies the annual director National Insurance thresholds to pay
-                      from this company. It assumes your other job has a separate National Insurance
-                      calculation. Ask your payroll provider if your earnings must be combined, for
-                      example if the employers carry on business in association, or if HMRC has
-                      approved deferment. HMRC may refund contributions paid above the annual
-                      maximum across jobs.
-                    </p>
-                  )}
-                  {formData.pensionContribution > 0 && (
-                    <p>
-                      Company pension contributions count towards your annual allowance across all
-                      your pensions. Going over your available allowance may mean a personal tax
-                      charge, which is not included in this estimate. Unused allowance from the
-                      previous three tax years may help; high income or some pension withdrawals can
-                      reduce your allowance.
-                    </p>
-                  )}
-                </section>
-              )}
-              {companyShortfall > 0 && (
-                <p className='rounded-sm border border-warning/40 bg-card p-4 text-sm'>
-                  Available company profit falls short of the Class 1A National Insurance bill by{' '}
-                  {formatCurrency(companyShortfall)}. The full-year strategies have £0 available for
-                  salary or dividends.
-                </p>
-              )}
-              {mix && (mix.minimumSalaryShortfall ?? 0) > 0 && (
-                <p className='rounded-sm border border-warning/40 bg-card p-4 text-sm'>
-                  The highest affordable salary is {formatCurrency(mix.salary)}, which falls{' '}
-                  {formatCurrency(mix.minimumSalaryShortfall ?? 0)} short of your minimum.
-                </p>
-              )}
               {isSurvivalMode ? (
                 <>
-                  <section data-director-section='director-survival' aria-label='Survival plan'>
+                  <section data-director-section='director-survival' aria-label='Loss or no profit'>
                     <SurvivalModePanel />
                   </section>
-                  <DirectorWarnings monthlyDraw={monthlyDraw} />
-                  <section data-director-section='director-key-dates' aria-label='Key dates'>
-                    <KeyDates />
-                  </section>
+                  {decisionChecks}
                 </>
               ) : (
                 <>
-                  {activeScenario && monthlyDraw && (
-                    <section
-                      className='space-y-3 rounded-sm border border-primary/25 bg-card p-4 sm:p-6'
-                      aria-labelledby='director-draw-heading'
-                    >
-                      {/* biome-ignore lint/correctness/useUniqueElementIds: The route renders one submitted monthly estimate. */}
-                      <h3
-                        id='director-draw-heading'
-                        className='text-sm font-semibold text-muted-foreground'
-                      >
-                        Estimated draw this month
-                      </h3>
-                      <p className='font-mono text-3xl leading-tight font-semibold break-words text-primary tabular-nums sm:text-4xl'>
-                        {formatCurrencyInputValue(monthlyDraw.safeMonthlyDraw)}
-                      </p>
-                      <dl className='grid gap-x-5 gap-y-2 border-t border-border pt-3 text-sm sm:grid-cols-2'>
-                        <div className='flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1'>
-                          <dt className='text-muted-foreground'>Required buffer</dt>
-                          <dd className='font-mono font-medium tabular-nums'>
-                            {formatCurrencyInputValue(monthlyDraw.requiredBuffer)}
-                          </dd>
-                        </div>
-                        <div className='flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1'>
-                          <dt className='text-muted-foreground'>Buffer status</dt>
-                          <dd
-                            className={cn(
-                              'font-medium',
-                              !monthlyDraw.hasBufferShortfall && 'text-success',
-                            )}
-                          >
-                            {monthlyDraw.hasBufferShortfall
-                              ? `Shortfall ${formatCurrencyInputValue(monthlyDraw.shortfall)}`
-                              : 'On track'}
-                          </dd>
-                        </div>
-                      </dl>
-                      {(monthlyDraw.hasBufferShortfall || monthlyDraw.spendingShortfall > 0) && (
-                        <div className='space-y-1 rounded-sm border border-warning/45 bg-warning/10 p-3 text-sm text-foreground'>
-                          {monthlyDraw.hasBufferShortfall && (
-                            <p>
-                              <strong>Cash Buffer Shortfall.</strong> Cash after the projected
-                              company tax and employer NI reserve is below the required buffer.
-                              Consider reducing drawings or increasing runway cash.
-                            </p>
-                          )}
-                          {monthlyDraw.spendingShortfall > 0 && (
-                            <p className='font-medium'>
-                              {formatCurrencyInputValue(monthlyDraw.spendingShortfall)}/mo below
-                              your spending target
-                            </p>
-                          )}
-                        </div>
-                      )}
-                      <p className='text-sm text-muted-foreground'>
-                        This estimate covers this month only. It uses bank cash after the buffer and
-                        the Corporation Tax and employer NI reserve for the full projection period.
-                        Projected monthly take-home caps the draw.{' '}
-                        {formData.additionalCommittedCash === undefined
-                          ? 'Additional commitments were left blank, so they are excluded.'
-                          : `The estimate deducts ${formatCurrencyInputValue(formData.additionalCommittedCash)} in additional commitments.`}
-                        {isProfitWhatIfActive &&
-                          ' Take-home and tax reserves use the simulated profit. The buffer uses your submitted monthly running costs.'}
-                      </p>
-                    </section>
-                  )}
-
                   <div data-director-section='director-recommendation'>
-                    <RecommendationHero />
+                    {isMonthly && monthlyDraw && financials ? (
+                      <MonthlyDirectorAnswer
+                        draw={monthlyDraw}
+                        optionName={activeScenarioName}
+                        cashInBank={formData.cashInBank ?? 0}
+                        commitments={formData.additionalCommittedCash}
+                        companyReserve={financials.companyTaxBudget}
+                        projectionStart={projectionMonth.format(
+                          new Date(Date.UTC(2000, formData.contractStartMonth - 1)),
+                        )}
+                        spendingTarget={formData.minimumMonthlyDraw ?? 0}
+                        profitWhatIfPercent={profitWhatIfPercent}
+                      >
+                        {decisionChecks}
+                      </MonthlyDirectorAnswer>
+                    ) : (
+                      <RecommendationHero>{decisionChecks}</RecommendationHero>
+                    )}
                   </div>
-
-                  <DirectorWarnings monthlyDraw={monthlyDraw} />
-
-                  <section data-director-section='director-summary' aria-label='Summary cards'>
-                    <SummaryCards
-                      monthlyDraw={activeScenario ? monthlyDraw?.safeMonthlyDraw : undefined}
-                    />
-                  </section>
-
                   <section
                     data-director-section='director-strategy'
                     aria-label='Strategy comparison'
                   >
-                    <StrategyComparisonTable />
+                    <StrategyComparisonTable onEditCurrentPay={editCurrentPay} />
                   </section>
-
                   {/* biome-ignore lint/correctness/useUniqueElementIds: Stable target for the results link. */}
                   <section
                     id='director-workings'
                     tabIndex={-1}
                     data-director-section='director-details'
                     aria-label='Detailed breakdowns'
+                    className='scroll-mt-20 space-y-2'
                   >
+                    {isMonthly && (
+                      <div className='rounded-sm border border-border bg-card p-3 sm:p-4'>
+                        <TaxPots projection />
+                      </div>
+                    )}
+                    <h3 className='sr-only'>Exact workings</h3>
                     <DetailCards />
-                  </section>
-
-                  <section aria-label='Projected company and personal budgets'>
-                    <TaxPots />
-                  </section>
-
-                  <section aria-label='Pension gap warning'>
+                    {!isMonthly && (
+                      <p className='text-xs text-muted-foreground'>{DIRECTOR_BUDGET_NOTE}</p>
+                    )}
                     <PensionGapWarning />
-                  </section>
-
-                  <section data-director-section='director-key-dates' aria-label='Key dates'>
-                    <KeyDates />
                   </section>
                 </>
               )}
+              <DirectorWarnings placement='guidance' monthlyDraw={monthlyDraw}>
+                {(formData.hasOtherPAYEEmployment || formData.pensionContribution > 0) && (
+                  <section
+                    aria-label='About this estimate'
+                    className='space-y-2 text-sm text-muted-foreground'
+                    data-testid='director-estimate-notes'
+                  >
+                    {formData.hasOtherPAYEEmployment && (
+                      <p>
+                        This estimate applies the annual director National Insurance thresholds to
+                        pay from this company. It assumes your other job has a separate National
+                        Insurance calculation. Ask your payroll provider if your earnings must be
+                        combined, for example if the employers carry on business in association, or
+                        if HMRC has approved deferment. HMRC may refund contributions paid above the
+                        annual maximum across jobs.
+                      </p>
+                    )}
+                    {formData.pensionContribution > 0 && (
+                      <p>
+                        Company pension contributions count towards your annual allowance across all
+                        your pensions. Going over your available allowance may mean a personal tax
+                        charge, which is not included in this estimate. Unused allowance from the
+                        previous three tax years may help. High income or some pension withdrawals
+                        can reduce your allowance.
+                      </p>
+                    )}
+                  </section>
+                )}
+              </DirectorWarnings>
+              <section data-director-section='director-key-dates' aria-label='Key dates'>
+                <KeyDates />
+              </section>
 
               {/* Email CTA Banner */}
               <div className='mt-8 rounded-sm border border-primary/25 bg-card p-6'>

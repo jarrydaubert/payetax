@@ -1,99 +1,67 @@
 'use client';
 
+import type { ReactNode } from 'react';
+import { TaxPots } from '@/components/molecules/DirectorGuide/calculator/TaxPots';
 import { useActiveDirectorScenario } from '@/components/molecules/DirectorGuide/calculator/useActiveDirectorScenario';
 import { cn, formatCurrency } from '@/lib/utils';
 
-const STRATEGY_LABEL: Record<'allSalary' | 'optimalMix' | 'allDividends', string> = {
-  allSalary: 'Take it all as salary',
-  optimalMix: 'Optimal salary & dividend mix',
-  allDividends: 'Take it all as dividends',
-};
-
 interface RecommendationHeroProps {
   className?: string;
+  children?: ReactNode;
 }
 
-export function RecommendationHero({ className }: RecommendationHeroProps) {
-  const { comparison, selectedStrategy, activeScenario, financials, exploration, isRecommended } =
-    useActiveDirectorScenario();
+export function RecommendationHero({ className, children }: RecommendationHeroProps) {
+  const {
+    activeScenario,
+    activeScenarioName,
+    comparison,
+    exploration,
+    isRecommended,
+    selectedStrategy,
+  } = useActiveDirectorScenario();
 
-  if (!(comparison && selectedStrategy && activeScenario && financials)) return null;
-
-  const label = isRecommended ? 'Recommended strategy' : 'Displayed strategy';
-  const namedStrategy = comparison.strategies[selectedStrategy].name;
-  let heading = isRecommended ? STRATEGY_LABEL[selectedStrategy] : namedStrategy;
-  if (exploration?.customSalaryScenario) {
-    heading = exploration.profitWhatIfPercent ? 'Custom salary and profit' : 'Custom salary';
-  } else if (exploration?.profitWhatIfPercent) {
-    heading = `Custom profit (based on ${namedStrategy})`;
-  } else if (!exploration && selectedStrategy !== 'optimalMix') {
-    heading = STRATEGY_LABEL[selectedStrategy];
-  }
-  const savingsVsAllSalary = activeScenario.takeHome - comparison.strategies.allSalary.takeHome;
+  if (!activeScenario) return null;
+  const currentPay = comparison?.strategies.yourSetup;
+  const isHighestEligible =
+    isRecommended &&
+    exploration?.objective === 'maximizeTakeHome' &&
+    exploration.objectiveReference !== null &&
+    exploration.objectiveReference === selectedStrategy &&
+    (!currentPay || currentPay.takeHome <= activeScenario.takeHome);
 
   return (
     <section
-      aria-label={isRecommended ? 'Recommended pay strategy' : 'Displayed pay strategy'}
-      className={cn('rounded-sm border border-primary/35 bg-card p-6', className)}
+      aria-label='Estimated annual pay'
+      className={cn('space-y-3 rounded-sm border border-primary/35 bg-card p-4 sm:p-5', className)}
     >
-      <div className='mb-3 text-xs font-semibold tracking-[0.22em] text-primary uppercase'>
-        {label}
-      </div>
-
-      <div className='grid gap-6 lg:grid-cols-[1.3fr_1fr] lg:items-end'>
-        <div>
-          <h2 className='font-display text-2xl leading-tight font-semibold text-foreground'>
-            {heading}
-          </h2>
-          <p className='mt-1 text-sm text-muted-foreground'>
-            {formatCurrency(activeScenario.salary, 0)} salary +{' '}
-            {formatCurrency(activeScenario.dividends, 0)} dividends
+      <div className='grid gap-4 md:grid-cols-[1.1fr_1fr] md:gap-6'>
+        <div className='min-w-0'>
+          <h3 className='text-sm font-semibold text-foreground'>Estimated annual take-home</h3>
+          <p className='font-mono text-3xl font-semibold break-words text-primary tabular-nums sm:text-4xl'>
+            {formatCurrency(activeScenario.takeHome)}
           </p>
-
-          <div className='mt-4'>
-            <div className='text-xs tracking-wider text-muted-foreground uppercase'>
-              Annual take-home
-            </div>
-            <div className='font-mono text-4xl font-semibold tracking-tight text-primary'>
-              {formatCurrency(activeScenario.takeHome, 0)}
-            </div>
-            <div className='mt-1 text-sm text-muted-foreground'>
-              ≈ {formatCurrency(activeScenario.takeHome / 12, 0)}/mo
-            </div>
-          </div>
+          <p className='mt-1 font-semibold'>
+            {activeScenarioName}
+            {exploration?.profitWhatIfPercent && !exploration.customSalaryScenario
+              ? ' · Simulated company profit'
+              : null}
+          </p>
+          <p className='text-sm text-muted-foreground'>
+            {formatCurrency(activeScenario.salary)} salary +{' '}
+            {formatCurrency(activeScenario.dividends)} dividends
+          </p>
+          <p className='text-sm text-muted-foreground'>
+            Average {formatCurrency(activeScenario.takeHome / 12)} per month
+          </p>
+          {isHighestEligible && (
+            <p className='text-sm text-muted-foreground'>
+              Highest estimated take-home among the eligible modelled strategies.
+            </p>
+          )}
         </div>
-
-        <dl className='grid grid-cols-1 gap-4 border-t border-border/60 pt-4 sm:grid-cols-2 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-6'>
-          <div>
-            <dt className='text-xs tracking-wider text-muted-foreground uppercase'>
-              Estimated tax and NI
-            </dt>
-            <dd className='mt-1 font-mono text-xl font-semibold text-foreground'>
-              {formatCurrency(financials.totalTax + financials.totalNI, 0)}
-            </dd>
-          </div>
-          {activeScenario.studentLoan > 0 && (
-            <div>
-              <dt className='text-xs tracking-wider text-muted-foreground uppercase'>
-                Estimated student loan from this scenario
-              </dt>
-              <dd className='mt-1 font-mono text-xl font-semibold text-foreground'>
-                {formatCurrency(activeScenario.studentLoan, 0)}
-              </dd>
-            </div>
-          )}
-          {savingsVsAllSalary > 0 && (
-            <div>
-              <dt className='text-xs tracking-wider text-muted-foreground uppercase'>
-                vs all salary
-              </dt>
-              <dd className='mt-1 font-mono text-xl font-semibold text-success'>
-                +{formatCurrency(savingsVsAllSalary, 0)}
-              </dd>
-            </div>
-          )}
-        </dl>
+        <TaxPots compact />
       </div>
+      {children}
     </section>
   );
 }

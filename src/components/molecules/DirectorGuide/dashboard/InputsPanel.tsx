@@ -1,9 +1,10 @@
 'use client';
 
-import { useEffect, useId, useState } from 'react';
+import { type Ref, useEffect, useId, useState } from 'react';
 import { CurrencyInput, type CurrencyInputInvalidDraft } from '@/components/atoms/CurrencyInput';
 import { LabelTooltip } from '@/components/atoms/LabelTooltip';
 import { SalarySlider } from '@/components/molecules/DirectorGuide/calculator/SalarySlider';
+import { DirectorPeriodLink } from '@/components/molecules/DirectorGuide/DirectorPeriodLink';
 import { AccountingPeriodEndInput } from '@/components/molecules/DirectorGuide/inputs/AccountingPeriodEndInput';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -74,6 +75,7 @@ const DETAIL_CURRENCY_FIELDS = [
 interface InputsPanelProps {
   onReset?: () => void;
   onCalculate?: () => void;
+  currentPayRef?: Ref<HTMLDetailsElement>;
   className?: string;
 }
 
@@ -85,7 +87,7 @@ const STUDENT_LOAN_PLAN_SHORT_LABELS: Record<StudentLoanPlan, string> = {
   postgrad: 'Postgrad',
 };
 
-export function InputsPanel({ onReset, onCalculate, className }: InputsPanelProps) {
+export function InputsPanel({ onReset, onCalculate, currentPayRef, className }: InputsPanelProps) {
   const baseId = useId();
 
   const [focusTarget, setFocusTarget] = useState<string | null>(null);
@@ -110,6 +112,7 @@ export function InputsPanel({ onReset, onCalculate, className }: InputsPanelProp
   const isCalculating = useIsCalculating();
   const calculationErrorId = `${baseId}-calculation-error`;
   const revenueBasisId = `${baseId}-revenue-basis`;
+  const currentPayHelpId = `${baseId}-current-pay-help`;
 
   const formData = useDirectorFormSlice((formData) => ({
     mode: formData.mode,
@@ -192,13 +195,14 @@ export function InputsPanel({ onReset, onCalculate, className }: InputsPanelProp
     setFocusTarget(null);
   }, [focusTarget, calculationErrorId]);
 
-  const invalidDetailField = (
-    [...DETAIL_CURRENCY_FIELDS, 'yourSetupSalary', 'yourSetupDividends'] as const
-  ).find((field) => inputErrors[field]);
+  const invalidDetailField = DETAIL_CURRENCY_FIELDS.find((field) => inputErrors[field]);
+  const invalidOptionalField =
+    invalidDetailField ??
+    (['yourSetupSalary', 'yourSetupDividends'] as const).find((field) => inputErrors[field]);
 
   const hiddenDetailLabels = [
-    formData.ytdSalary > 0 || inputErrors.ytdSalary ? 'YTD salary' : null,
-    formData.ytdDividends > 0 || inputErrors.ytdDividends ? 'YTD dividends' : null,
+    formData.ytdSalary > 0 || inputErrors.ytdSalary ? 'salary already paid' : null,
+    formData.ytdDividends > 0 || inputErrors.ytdDividends ? 'dividends already paid' : null,
     formData.ytdDrawings > 0 || inputErrors.ytdDrawings ? 'other drawings' : null,
     formData.otherIncome > 0 || inputErrors.otherIncome ? 'other income' : null,
     formData.hasOtherPAYEEmployment ? 'other PAYE employment' : null,
@@ -212,10 +216,6 @@ export function InputsPanel({ onReset, onCalculate, className }: InputsPanelProp
       : null,
     formData.minimumSalaryRequirement !== undefined || inputErrors.minimumSalaryRequirement
       ? 'minimum salary'
-      : null,
-
-    yourSetupInput.yourSetupSalary !== undefined || yourSetupInput.yourSetupDividends !== undefined
-      ? 'existing pay'
       : null,
   ].filter((label): label is string => Boolean(label));
 
@@ -241,7 +241,6 @@ export function InputsPanel({ onReset, onCalculate, className }: InputsPanelProp
     actions.setLossesBroughtForward(0);
     actions.setMinimumSalaryRequirement(undefined);
     for (const field of DETAIL_CURRENCY_FIELDS) actions.setInputError(field, null);
-    actions.clearYourSetup();
   };
 
   const handleReset = () => {
@@ -293,16 +292,16 @@ export function InputsPanel({ onReset, onCalculate, className }: InputsPanelProp
     minimumMonthlyDraw: [ids.minimumMonthlyDraw, 'Minimum Monthly Draw'],
     region: [ids.region, 'Income Tax Region'],
     accountingPeriodEnd: [ids.accountingPeriodEnd, 'Company Accounting Period End'],
-    ytdSalary: [ids.ytdSalary, 'YTD Salary'],
-    ytdDividends: [ids.ytdDividends, 'YTD Dividends'],
+    ytdSalary: [ids.ytdSalary, 'Salary already paid this tax year'],
+    ytdDividends: [ids.ytdDividends, 'Dividends already paid this tax year'],
     ytdDrawings: [ids.ytdDrawings, 'Other Drawings'],
     otherIncome: [ids.otherIncome, 'Other Personal Income'],
     pensionContribution: [ids.pension, 'Employer Pension'],
     companyCarBIK: [ids.carBik, 'Company Car BIK'],
     lossesBroughtForward: [ids.losses, 'Losses Brought Forward'],
     minimumSalaryRequirement: [ids.minSalary, 'Minimum Salary'],
-    yourSetupSalary: [ids.yourSalary, 'Your Current Salary'],
-    yourSetupDividends: [ids.yourDividends, 'Your Current Dividends'],
+    yourSetupSalary: [ids.yourSalary, 'Expected full-year salary from this company'],
+    yourSetupDividends: [ids.yourDividends, 'Expected full-year dividends from this company'],
   };
   const fieldsToReview = (Object.keys(validationFieldControls) as DirectorValidationField[]).filter(
     (field) => validationFields.includes(field),
@@ -360,7 +359,7 @@ export function InputsPanel({ onReset, onCalculate, className }: InputsPanelProp
           {isMonthlyMode
             ? DIRECTOR_MONTHLY_COMPANY_BASIS
             : 'Use sales and business costs for the same full 12-month Corporation Tax accounting period.'}{' '}
-          {DIRECTOR_CURRENT_PERSONAL_TAX_BASIS}
+          {DIRECTOR_CURRENT_PERSONAL_TAX_BASIS} <DirectorPeriodLink />
         </p>
         <div
           className={cn(
@@ -580,7 +579,11 @@ export function InputsPanel({ onReset, onCalculate, className }: InputsPanelProp
         </summary>
         <div className='pb-3'>
           <Disclosure title='Amounts already taken'>
-            <Field label='YTD Salary' id={ids.ytdSalary} tooltipFieldName='directorYtdSalary'>
+            <Field
+              label='Salary already paid this tax year'
+              id={ids.ytdSalary}
+              tooltipFieldName='directorYtdSalary'
+            >
               <CurrencyInput
                 key='ytdSalary'
                 id={ids.ytdSalary}
@@ -594,7 +597,7 @@ export function InputsPanel({ onReset, onCalculate, className }: InputsPanelProp
             </Field>
 
             <Field
-              label='YTD Dividends'
+              label='Dividends already paid this tax year'
               id={ids.ytdDividends}
               tooltipFieldName='directorYtdDividends'
             >
@@ -801,92 +804,10 @@ export function InputsPanel({ onReset, onCalculate, className }: InputsPanelProp
               />
             </Field>
           </Disclosure>
-          <Disclosure title='Scenario options and existing pay'>
+          <Disclosure title='Scenario options'>
             {onCalculate && (
               <ScenarioDraftControls minimumSalary={formData.minimumSalaryRequirement} />
             )}
-            <Field
-              label='Your Current Salary'
-              id={ids.yourSalary}
-              tooltipFieldName='directorYourSalary'
-            >
-              <CurrencyInput
-                key={yourSetupRevision}
-                id={ids.yourSalary}
-                value={yourSetupInput.yourSetupSalary}
-                onValueChange={(amount) => actions.setYourSetupDraft('yourSetupSalary', amount)}
-                onValidityChange={validityFor('yourSetupSalary')}
-                invalidDraft={inputErrors.yourSetupSalary}
-                placeholder='£0'
-                className={INPUT_CLASS}
-              />
-            </Field>
-            <Field
-              label='Your Current Dividends'
-              id={ids.yourDividends}
-              tooltipFieldName='directorYourDividends'
-            >
-              <CurrencyInput
-                key={yourSetupRevision}
-                id={ids.yourDividends}
-                value={yourSetupInput.yourSetupDividends}
-                onValueChange={(amount) => actions.setYourSetupDraft('yourSetupDividends', amount)}
-                onValidityChange={validityFor('yourSetupDividends')}
-                invalidDraft={inputErrors.yourSetupDividends}
-                placeholder='£0'
-                className={INPUT_CLASS}
-              />
-            </Field>
-            <div className='space-y-2 pt-1'>
-              <div className='grid grid-cols-3 gap-2'>
-                <button
-                  type='button'
-                  onClick={actions.applyYourSetupDraft}
-                  disabled={!canApplyYourSetup}
-                  className={cn(
-                    'rounded-md px-3 py-2 text-xs transition-colors',
-                    canApplyYourSetup
-                      ? 'bg-primary/20 font-medium text-primary hover:bg-primary/30'
-                      : 'cursor-not-allowed bg-card text-muted-foreground',
-                  )}
-                >
-                  Apply
-                </button>
-                <button
-                  type='button'
-                  onClick={actions.discardYourSetupDraft}
-                  disabled={!hasYourSetupDraftChanges}
-                  className={cn(
-                    'rounded-md border border-border/40 px-3 py-2 text-xs transition-colors',
-                    hasYourSetupDraftChanges
-                      ? 'text-foreground/90 hover:border-border/70 hover:bg-card'
-                      : 'cursor-not-allowed text-muted-foreground',
-                  )}
-                >
-                  Reset Draft
-                </button>
-                <button
-                  type='button'
-                  onClick={actions.clearYourSetup}
-                  disabled={!canClearYourSetup}
-                  className={cn(
-                    'rounded-md border border-border/40 px-3 py-2 text-xs transition-colors',
-                    canClearYourSetup
-                      ? 'text-foreground/90 hover:border-border/70 hover:bg-card'
-                      : 'cursor-not-allowed text-muted-foreground',
-                  )}
-                >
-                  Clear
-                </button>
-              </div>
-              <p className='text-xs text-muted-foreground'>
-                Applied to draft:{' '}
-                <span className='text-muted-foreground'>
-                  Salary {formatCurrencyInputValue(formData.yourSetupSalary) || 'Not set'} /
-                  Dividends {formatCurrencyInputValue(formData.yourSetupDividends) || 'Not set'}
-                </span>
-              </p>
-            </div>
           </Disclosure>
           <Disclosure title='Add standard reminders'>
             <AccountingPeriodEndInput id={ids.accountingPeriodEnd} className={INPUT_CLASS} />
@@ -898,7 +819,7 @@ export function InputsPanel({ onReset, onCalculate, className }: InputsPanelProp
           )}
         </div>
       </details>
-      {invalidDetailField && !hasSummaryAttempt && (
+      {invalidOptionalField && !hasSummaryAttempt && (
         <div
           className='flex flex-wrap items-center gap-x-3 text-sm text-destructive'
           data-testid='director-hidden-input-error'
@@ -907,12 +828,119 @@ export function InputsPanel({ onReset, onCalculate, className }: InputsPanelProp
           <button
             type='button'
             className='min-h-9 underline underline-offset-4'
-            onClick={() => setFocusTarget(validationFieldControls[invalidDetailField][0])}
+            onClick={() => setFocusTarget(validationFieldControls[invalidOptionalField][0])}
           >
             Review invalid amount
           </button>
         </div>
       )}
+
+      <details ref={currentPayRef} className='rounded-sm border border-border bg-card px-3 sm:px-4'>
+        <summary className='min-h-11 cursor-pointer py-2.5 text-sm font-semibold text-primary'>
+          Compare my current pay
+          {canClearYourSetup && (
+            <span className='ml-2 text-xs font-normal text-muted-foreground'>
+              {hasYourSetupDraftChanges ? 'Unapplied changes' : 'Figures entered'}
+            </span>
+          )}
+        </summary>
+        <div className='space-y-3 pb-3'>
+          <p id={currentPayHelpId} className='max-w-prose text-sm text-muted-foreground'>
+            Include any amounts already paid in the full-year totals. For example, if £20,000 has
+            been paid and you expect £40,000 in total, enter £40,000 here. One blank amount is
+            treated as £0. Leave both blank to omit the comparison.
+          </p>
+          <div className='grid gap-3 sm:grid-cols-2'>
+            <Field
+              label='Expected full-year salary from this company'
+              id={ids.yourSalary}
+              tooltipFieldName='directorYourSalary'
+            >
+              <CurrencyInput
+                key={yourSetupRevision}
+                id={ids.yourSalary}
+                value={yourSetupInput.yourSetupSalary}
+                onValueChange={(amount) => actions.setYourSetupDraft('yourSetupSalary', amount)}
+                onValidityChange={validityFor('yourSetupSalary')}
+                invalidDraft={inputErrors.yourSetupSalary}
+                placeholder='Optional'
+                aria-describedby={currentPayHelpId}
+                className={INPUT_CLASS}
+              />
+            </Field>
+            <Field
+              label='Expected full-year dividends from this company'
+              id={ids.yourDividends}
+              tooltipFieldName='directorYourDividends'
+            >
+              <CurrencyInput
+                key={yourSetupRevision}
+                id={ids.yourDividends}
+                value={yourSetupInput.yourSetupDividends}
+                onValueChange={(amount) => actions.setYourSetupDraft('yourSetupDividends', amount)}
+                onValidityChange={validityFor('yourSetupDividends')}
+                invalidDraft={inputErrors.yourSetupDividends}
+                placeholder='Optional'
+                aria-describedby={currentPayHelpId}
+                className={INPUT_CLASS}
+              />
+            </Field>
+          </div>
+          <div className='space-y-2 pt-1'>
+            <div className='flex flex-wrap gap-2'>
+              <button
+                type='button'
+                onClick={actions.applyYourSetupDraft}
+                disabled={!canApplyYourSetup}
+                className={cn(
+                  'min-h-11 rounded-md px-3 py-2 text-sm transition-colors',
+                  canApplyYourSetup
+                    ? 'bg-primary/20 font-medium text-primary hover:bg-primary/30'
+                    : 'cursor-not-allowed bg-card text-muted-foreground',
+                )}
+              >
+                Apply to comparison
+              </button>
+              <button
+                type='button'
+                onClick={actions.discardYourSetupDraft}
+                disabled={!hasYourSetupDraftChanges}
+                className={cn(
+                  'min-h-11 rounded-md border border-border px-3 py-2 text-sm transition-colors',
+                  hasYourSetupDraftChanges
+                    ? 'text-foreground/90 hover:border-border/70 hover:bg-card'
+                    : 'cursor-not-allowed text-muted-foreground',
+                )}
+              >
+                Discard changes
+              </button>
+              <button
+                type='button'
+                onClick={actions.clearYourSetup}
+                disabled={!canClearYourSetup}
+                className={cn(
+                  'min-h-11 rounded-md border border-border px-3 py-2 text-sm transition-colors',
+                  canClearYourSetup
+                    ? 'text-foreground/90 hover:border-border/70 hover:bg-card'
+                    : 'cursor-not-allowed text-muted-foreground',
+                )}
+              >
+                Clear comparison
+              </button>
+            </div>
+            <p className='text-xs text-muted-foreground'>
+              Applied to draft:{' '}
+              <span className='text-muted-foreground'>
+                Salary {formatCurrencyInputValue(formData.yourSetupSalary) || 'Not set'} / Dividends{' '}
+                {formatCurrencyInputValue(formData.yourSetupDividends) || 'Not set'}
+              </span>
+            </p>
+          </div>
+          <p className='text-sm text-muted-foreground'>
+            Apply your changes, then select Calculate to update the results.
+          </p>
+        </div>
+      </details>
 
       {onCalculate && (
         <div className='space-y-2'>
@@ -943,7 +971,7 @@ export function InputsPanel({ onReset, onCalculate, className }: InputsPanelProp
               className='min-h-9 text-sm text-primary underline underline-offset-4'
               onClick={() => setFocusTarget(ids.yourSalary)}
             >
-              Review existing pay
+              Review current pay
             </button>
           )}
           {fieldCount > 0 && (

@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { CURRENT_TAX_YEAR, formatTaxYearDisplay, getSection455Rate } from '@/lib/tax';
 import { useDirectorGuideStore } from '@/store/directorGuideStore';
 import { DirectorWarnings } from '../DirectorWarnings';
@@ -71,6 +71,8 @@ describe('DirectorGuide DirectorWarnings', () => {
         expenses: undefined,
         otherIncome: 0,
         ytdDrawings: 0,
+        ytdSalary: 0,
+        ytdDividends: 0,
       },
     });
   });
@@ -86,7 +88,7 @@ describe('DirectorGuide DirectorWarnings', () => {
     const rate = getSection455Rate(CURRENT_TAX_YEAR);
     expect(rate).not.toBeNull();
     const percent = Number(((rate ?? 0) * 100).toFixed(2));
-    expect(screen.getByText('Section 455 Tax Warning')).toBeInTheDocument();
+    expect(screen.getByText(/Section 455 Tax Warning/)).toBeInTheDocument();
     expect(
       screen.getByText(
         `For loans made in ${formatTaxYearDisplay(CURRENT_TAX_YEAR)}, your company may owe Section 455 tax at ${percent}% on amounts still unpaid nine months after the end of the accounting period.`,
@@ -106,8 +108,8 @@ describe('DirectorGuide DirectorWarnings', () => {
 
     render(<DirectorWarnings />);
 
-    expect(screen.getByText('Already Taken Too Much')).toBeInTheDocument();
-    expect(screen.queryByText('Section 455 Tax Warning')).not.toBeInTheDocument();
+    expect(screen.getByText(/Salary already paid.*exceeds/)).toBeInTheDocument();
+    expect(screen.queryByText(/Section 455 Tax Warning/)).not.toBeInTheDocument();
   });
 
   test('withholds submitted guidance and assumptions until a submission exists', () => {
@@ -121,7 +123,7 @@ describe('DirectorGuide DirectorWarnings', () => {
     expect(screen.queryByText('VAT Registration')).not.toBeInTheDocument();
     expect(screen.queryByText('Personal Allowance Taper')).not.toBeInTheDocument();
     expect(screen.queryByText('High Income Child Benefit Charge')).not.toBeInTheDocument();
-    expect(screen.queryByText('Assumptions')).not.toBeInTheDocument();
+    expect(screen.queryByText('Assumptions and guidance')).not.toBeInTheDocument();
   });
 
   test.each([84999, 85000, 89999, 90000, 90001])(
@@ -132,7 +134,8 @@ describe('DirectorGuide DirectorWarnings', () => {
         formData: { ...useDirectorGuideStore.getState().formData, revenue },
       });
 
-      render(<DirectorWarnings />);
+      render(<DirectorWarnings placement='guidance' />);
+      fireEvent.click(screen.getByText('Assumptions and guidance'));
 
       expect(screen.getByText('VAT Registration')).toBeVisible();
       expect(
@@ -163,7 +166,8 @@ describe('DirectorGuide DirectorWarnings', () => {
         formData: { ...useDirectorGuideStore.getState().formData, otherIncome },
       });
 
-      render(<DirectorWarnings />);
+      render(<DirectorWarnings placement='guidance' />);
+      fireEvent.click(screen.getByText('Assumptions and guidance'));
 
       expect(screen.getByText('High Income Child Benefit Charge')).toBeVisible();
       expect(screen.getByText(/check both individual adjusted net incomes/i)).toHaveTextContent(
@@ -186,10 +190,16 @@ describe('DirectorGuide DirectorWarnings', () => {
         otherIncome: 101900,
       },
     });
-    render(<DirectorWarnings />);
+    render(
+      <>
+        <DirectorWarnings />
+        <DirectorWarnings placement='guidance' />
+      </>,
+    );
+    fireEvent.click(screen.getByText('Assumptions and guidance'));
 
-    expect(screen.getByText(/if your adjusted net income exceeds £100,000/i)).toHaveTextContent(
-      'The tax impact depends on your region and mix of income.',
+    expect(screen.getByText(/scenario’s income basis is over £100,000/i)).toHaveTextContent(
+      'Check your actual adjusted net income',
     );
     expect(screen.queryByText(/effective 60% tax rate/i)).not.toBeInTheDocument();
     expect(
@@ -204,6 +214,20 @@ describe('DirectorGuide DirectorWarnings', () => {
     );
     expect(screen.getByText(/use the relevant accounts to check/i)).toBeVisible();
   });
+
+  test.each([99999.99, 100000, 100000.01])(
+    'places the taper check only above the modelled £100,000 boundary (£%f)',
+    (totalIncome) => {
+      const comparison = createComparison(5000);
+      comparison.strategies.optimalMix.salary = 5000;
+      setDirectorGuideState({
+        strategyComparison: comparison,
+        formData: { ...useDirectorGuideStore.getState().formData, otherIncome: totalIncome - 5000 },
+      });
+      render(<DirectorWarnings />);
+      expect(Boolean(screen.queryByText(/Personal Allowance Taper/))).toBe(totalIncome > 100000);
+    },
+  );
 
   test('shows monthly projection and warnings only while their inputs are current', () => {
     const current = useDirectorGuideStore.getState();
@@ -232,10 +256,16 @@ describe('DirectorGuide DirectorWarnings', () => {
       hasBufferShortfall: true,
       runwayTargetReachesProjectionEnd: false,
     };
-    const { rerender } = render(<DirectorWarnings monthlyDraw={monthlyDraw} />);
+    const { rerender } = render(
+      <DirectorWarnings placement='guidance' monthlyDraw={monthlyDraw} />,
+    );
+    fireEvent.click(screen.getByText('Assumptions and guidance'));
     expect(screen.queryByText(/runway target is at least/i)).not.toBeInTheDocument();
     rerender(
-      <DirectorWarnings monthlyDraw={{ ...monthlyDraw, runwayTargetReachesProjectionEnd: true }} />,
+      <DirectorWarnings
+        placement='guidance'
+        monthlyDraw={{ ...monthlyDraw, runwayTargetReachesProjectionEnd: true }}
+      />,
     );
 
     expect(
@@ -249,7 +279,7 @@ describe('DirectorGuide DirectorWarnings', () => {
 
     expect(screen.queryByText(/runway target is at least/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/2 months remaining/i)).not.toBeInTheDocument();
-    expect(screen.queryByText('Assumptions')).not.toBeInTheDocument();
+    expect(screen.queryByText('Assumptions and guidance')).not.toBeInTheDocument();
     expect(screen.queryByText('Full Year')).not.toBeInTheDocument();
   });
 });

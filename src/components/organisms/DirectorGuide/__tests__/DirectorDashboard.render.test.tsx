@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
+import type { ReactNode } from 'react';
 import { trackGuideReset } from '@/lib/directorGuideAnalytics';
 import { useDirectorGuideStore } from '@/store/directorGuideStore';
 import { DirectorDashboard } from '../DirectorDashboard';
@@ -23,14 +24,13 @@ jest.mock('@/components/molecules/DirectorGuide/calculator', () => ({
 
 jest.mock('@/components/molecules/DirectorGuide/dashboard', () => ({
   DetailCards: () => <div>Detail Cards</div>,
-  DirectorWarnings: () => <div>Education Panel</div>,
+  DirectorWarnings: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
   InputsPanel: ({ onReset }: { onReset: () => void }) => (
     <button type='button' onClick={onReset}>
       Inputs Panel
     </button>
   ),
   RecommendationHero: () => <div>Recommendation Hero</div>,
-  SummaryCards: () => <div>Summary Cards</div>,
   SurvivalModePanel: () => <div data-testid='director-survival-mode'>Survival Mode</div>,
 }));
 
@@ -135,7 +135,7 @@ describe('DirectorDashboard (normal mode)', () => {
 
     render(<DirectorDashboard />);
 
-    expect(screen.getByText('Summary Cards')).toBeInTheDocument();
+    expect(screen.getByText('Recommendation Hero')).toBeInTheDocument();
     expect(screen.getByText('Strategy Comparison')).toBeInTheDocument();
     expect(screen.getByText(/Save this breakdown for your records/i)).toBeInTheDocument();
   });
@@ -171,7 +171,7 @@ describe('DirectorDashboard (normal mode)', () => {
         'Unused allowance from the previous three tax years may help',
       );
       expect(notes).toHaveTextContent(
-        'high income or some pension withdrawals can reduce your allowance',
+        /high income or some pension withdrawals can reduce your allowance/i,
       );
       expect(notes).not.toHaveTextContent('restrict the relief');
       expect(notes).not.toHaveTextContent('other PAYE employment');
@@ -221,12 +221,12 @@ describe('DirectorDashboard (normal mode)', () => {
     const drawAmount = () =>
       screen.getByRole('heading', { name: 'Estimated draw this month' }).nextElementSibling;
     // The £5,700 buffer leaves £2,300 after the baseline's £3,000 reserve.
-    expect(drawAmount()).toHaveTextContent(/^£2,300$/);
-    expect(screen.getByText('£5,700')).toBeInTheDocument();
+    expect(drawAmount()).toHaveTextContent(/^£2,300\.00$/);
+    expect(screen.getByText('£5,700.00')).toBeInTheDocument();
 
     act(() => useDirectorGuideStore.getState().setSelectedStrategy('allDividends'));
     expect(drawPanel()).not.toBeInTheDocument();
-    expect(screen.queryByText('£600/mo below your spending target')).not.toBeInTheDocument();
+    expect(screen.queryByText(/£600\.00\/mo below your spending target/)).not.toBeInTheDocument();
 
     act(() => {
       const state = useDirectorGuideStore.getState();
@@ -248,8 +248,8 @@ describe('DirectorDashboard (normal mode)', () => {
         },
       }),
     );
-    expect(drawAmount()).toHaveTextContent(/^£300$/);
-    expect(screen.getByText('£600/mo below your spending target')).toBeInTheDocument();
+    expect(drawAmount()).toHaveTextContent(/^£300\.00$/);
+    expect(screen.getByText(/£600\.00\/mo below your spending target/)).toBeInTheDocument();
 
     act(() => useDirectorGuideStore.getState().setCashInBank(12000));
     expect(
@@ -268,11 +268,11 @@ describe('DirectorDashboard (normal mode)', () => {
 
   describe('stale results (DI-02)', () => {
     const expectResultAndEmailAvailable = () => {
-      expect(screen.getByText('Summary Cards')).toBeInTheDocument();
+      expect(screen.getByText('Recommendation Hero')).toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Email My Results' })).toBeInTheDocument();
     };
     const expectResultAndEmailRemoved = () => {
-      expect(screen.queryByText('Summary Cards')).not.toBeInTheDocument();
+      expect(screen.queryByText('Recommendation Hero')).not.toBeInTheDocument();
       expect(screen.queryByRole('button', { name: 'Email My Results' })).not.toBeInTheDocument();
 
       expect(useDirectorGuideStore.getState().strategyComparison).not.toBeNull();

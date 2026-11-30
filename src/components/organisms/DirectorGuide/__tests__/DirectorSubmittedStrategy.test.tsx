@@ -5,7 +5,6 @@ import { useActiveDirectorScenario } from '@/components/molecules/DirectorGuide/
 import { DetailCards } from '@/components/molecules/DirectorGuide/dashboard/DetailCards';
 import { DirectorWarnings } from '@/components/molecules/DirectorGuide/dashboard/DirectorWarnings';
 import { RecommendationHero } from '@/components/molecules/DirectorGuide/dashboard/RecommendationHero';
-import { SummaryCards } from '@/components/molecules/DirectorGuide/dashboard/SummaryCards';
 import { useDirectorEmailUnavailableReason } from '@/components/molecules/DirectorGuide/useDirectorEmailUnavailableReason';
 import { formatCurrency } from '@/lib/utils';
 import { hasCurrentDirectorResults, useDirectorGuideStore } from '@/store/directorGuideStore';
@@ -17,7 +16,7 @@ jest.mock('@/lib/tax', () => ({
 }));
 
 function detailAmount(title: string, label: string) {
-  const card = screen.getByRole('heading', { name: title }).parentElement;
+  const card = screen.getByText(title, { exact: true, selector: 'h4' }).parentElement;
   if (!card) throw new Error('Expected a detail card');
   return within(card).getByText(label, { exact: true }).nextElementSibling;
 }
@@ -48,28 +47,22 @@ describe('submitted Director strategies (JGF-148)', () => {
     render(
       <>
         <RecommendationHero />
-        <SummaryCards />
-        <TaxPots />
         <StrategyComparisonTable />
         <DirectorWarnings />
       </>,
     );
-    expect(screen.getByRole('heading', { name: 'All Salary', level: 2 })).toBeInTheDocument();
-    expect(screen.getByRole('region', { name: 'Displayed pay strategy' })).toHaveTextContent(
-      '£70,217 salary + £0 dividends',
+    expect(screen.getByRole('region', { name: 'Estimated annual pay' })).toHaveTextContent(
+      '£70,217.39 salary + £0.00 dividends',
     );
-    expect(screen.getByRole('region', { name: 'Financial summary' })).toHaveTextContent('£70,217');
     expect(screen.getByText(/£815.22\/mo average/)).toBeInTheDocument();
-    expect(
-      screen.getByRole('heading', { name: 'All Salary', level: 4 }).closest('article'),
-    ).toHaveTextContent('Displayed Result');
+    expect(screen.getByRole('rowheader', { name: 'All Salary, shown' })).toBeInTheDocument();
     expect(screen.queryByText('What Are Dividends?')).not.toBeInTheDocument();
 
     act(() => useDirectorGuideStore.getState().setSliderSalary(50270));
     act(() => useDirectorGuideStore.getState().setSelectedStrategy('allDividends'));
     expect(useDirectorGuideStore.getState().sliderSalary).toBeNull();
     expect(result.current.selectedStrategy).toBeNull();
-    expect(screen.queryByText('£70,217 salary + £0 dividends')).not.toBeInTheDocument();
+    expect(screen.queryByText('£70,217.39 salary + £0.00 dividends')).not.toBeInTheDocument();
   });
 
   // Full-year 2026/27, rUK, category A. Under HMRC CA44 and the employer rates,
@@ -124,13 +117,35 @@ describe('submitted Director strategies (JGF-148)', () => {
     });
 
     render(<StrategyComparisonTable />);
-    expect(screen.getByText('Baseline Mix').closest('article')).toHaveTextContent(
-      'Displayed Result',
+    expect(
+      screen.getByRole('rowheader', { name: /^Baseline Mix/ }).closest('tr'),
+    ).toHaveTextContent('Shown');
+    expect(screen.getByRole('rowheader', { name: /^All Salary/ }).closest('tr')).toHaveTextContent(
+      'Reference',
     );
-    expect(screen.getByText('All Salary').closest('article')).toHaveTextContent(
-      'Highest Take-Home',
+    expect(
+      screen.getByText(/Take-home difference is shown against All Salary/),
+    ).toBeInTheDocument();
+  });
+
+  it('identifies an unaffordable minimum without endorsing the displayed fallback as eligible', () => {
+    const store = useDirectorGuideStore.getState();
+    store.setRevenue(57000);
+    store.setExpenses(0);
+    store.setMinimumSalaryRequirement(60000);
+    store.calculate();
+    render(
+      <>
+        <RecommendationHero />
+        <StrategyComparisonTable />
+      </>,
     );
-    expect(screen.getByText(/less per year vs max take-home/)).toBeInTheDocument();
+
+    expect(screen.queryByText(/highest estimated take-home/i)).not.toBeInTheDocument();
+    const shown = screen.getByRole('rowheader', { name: 'Baseline Mix, shown' });
+    expect(shown).toHaveAccessibleDescription('Below your minimum salary.');
+    expect(shown).not.toHaveTextContent('Comparison only');
+    expect(screen.getByText(/No strategy meets your minimum salary/)).toBeVisible();
   });
 
   it('publishes All Dividends against the validated monthly projection', () => {
@@ -204,10 +219,8 @@ describe('submitted Director strategies (JGF-148)', () => {
     store.calculate();
     expect(useDirectorGuideStore.getState().calculatedStrategy).not.toBe('allDividends');
     render(<StrategyComparisonTable />);
-    const dividendsCard = screen.getByText('All Dividends').closest('article');
-    expect(dividendsCard).toHaveTextContent(
-      'Comparison only. Zero salary does not meet your minimum.',
-    );
+    const dividendsCard = screen.getByRole('rowheader', { name: /^All Dividends/ }).closest('tr');
+    expect(dividendsCard).toHaveTextContent('Comparison only. Below your minimum salary.');
     expect(dividendsCard).toHaveTextContent('£62,550');
 
     act(() => {
@@ -325,13 +338,13 @@ describe('submitted Director exploration (JGF-149)', () => {
     store.setSliderSalary(48300);
     store.calculate();
     render(<RecommendationHero />);
-    expect(screen.getByRole('heading', { name: 'Custom salary' })).toBeVisible();
+    expect(screen.getByText('Custom salary', { exact: true })).toBeVisible();
 
     act(() => {
       store.setProfitWhatIfPercent(-45);
       store.setSelectedStrategy('allSalary');
     });
-    expect(screen.queryByRole('heading', { name: 'Custom salary' })).not.toBeInTheDocument();
+    expect(screen.queryByText('Custom salary', { exact: true })).not.toBeInTheDocument();
     expect(useDirectorGuideStore.getState()).toMatchObject({
       selectedStrategy: 'allSalary',
       sliderSalary: null,
@@ -339,18 +352,16 @@ describe('submitted Director exploration (JGF-149)', () => {
     });
     act(() => store.calculate());
     expect(
-      screen.getByRole('heading', { name: 'Custom profit (based on All Salary)' }),
+      screen.getByText('All Salary · Simulated company profit', { exact: true }),
     ).toBeVisible();
     // The audit budget is £44,000, so salary + 15% of (salary − £5,000) spends it.
-    expect(screen.getByText('£38,913 salary + £0 dividends')).toBeVisible();
+    expect(screen.getByText('£38,913.04 salary + £0.00 dividends')).toBeVisible();
 
     act(() => store.setProfitWhatIfPercent(0));
-    expect(
-      screen.queryByRole('heading', { name: 'Custom profit (based on All Salary)' }),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByText('All Salary', { exact: true })).not.toBeInTheDocument();
     act(() => store.calculate());
-    expect(screen.getByRole('heading', { name: 'All Salary' })).toBeVisible();
-    expect(screen.getByText('£70,217 salary + £0 dividends')).toBeVisible();
+    expect(screen.getByText('All Salary', { exact: true })).toBeVisible();
+    expect(screen.getByText('£70,217.39 salary + £0.00 dividends')).toBeVisible();
   });
 
   it('presents the same custom result in the hero, breakdown, reserves and warnings', () => {
@@ -375,23 +386,25 @@ describe('submitted Director exploration (JGF-149)', () => {
     });
     render(
       <>
-        <RecommendationHero />
-        <SummaryCards />
+        <RecommendationHero>
+          <DirectorWarnings />
+        </RecommendationHero>
         <DetailCards />
-        <TaxPots />
         <StrategyComparisonTable />
       </>,
     );
-    expect(screen.getByRole('heading', { name: 'Custom salary and profit' })).toBeVisible();
-    expect(screen.getByText('£12,570 salary + £37,499 dividends')).toBeVisible();
+    expect(screen.getByRole('region', { name: 'Estimated annual pay' })).toHaveTextContent(
+      'Custom salary and profit',
+    );
+    expect(screen.getByText('£12,570.00 salary + £37,498.54 dividends')).toBeVisible();
     expect(screen.getAllByText('Adjusted company profit')).toHaveLength(2);
     expect(
-      screen.getByRole('heading', { name: 'Corporation Tax' }).parentElement,
+      screen.getByText('Corporation Tax', { exact: true, selector: 'h4' }).parentElement,
     ).toHaveTextContent('£60,000.00');
     expect(
       screen.getByText('Student loan from this scenario', { exact: true }).parentElement,
     ).toHaveTextContent('-£4,506.17');
-    expect(screen.getByText('Estimated annual take-home').parentElement).toHaveTextContent(
+    expect(detailAmount('Personal Take-Home', 'Estimated annual take-home')).toHaveTextContent(
       '£29,361.39',
     );
     expect(screen.getByText(/Salary already paid/)).toHaveTextContent('£12,570.00');
@@ -421,21 +434,17 @@ describe('submitted Director exploration (JGF-149)', () => {
     expect(detailAmount('Personal Take-Home', 'Estimated annual take-home')).toHaveTextContent(
       '£51,519.41',
     );
-    expect(screen.getByText('Personal tax and loan budget').parentElement).toHaveTextContent(
-      '£11,652.05 annually',
-    );
+    expect(
+      screen.getByText('Personal tax and student loan budget').parentElement,
+    ).toHaveTextContent('£11,652.05');
     // The same company tax and payroll budget applies to the partial distribution.
     expect(screen.getByText('Company tax and NI budget').parentElement).toHaveTextContent(
-      '£16,828.54 annually',
+      '£16,828.54',
     );
-    const setup = screen.getByRole('heading', { name: 'Your Setup' }).parentElement?.parentElement
-      ?.parentElement;
-    if (!setup) throw new Error('Expected the Your Setup card');
-    expect(within(setup).getByText('Profit retained this period').parentElement).toHaveTextContent(
-      '£30,601',
-    );
-    expect(within(setup).getByText('Total Tax').parentElement).toHaveTextContent('£17,789');
-    expect(within(setup).getByText('Total NI').parentElement).toHaveTextContent('£1,136');
+    const setup = screen.getByRole('rowheader', { name: 'Your current pay' }).closest('tr');
+    expect(setup).toHaveTextContent('£30,601.46');
+    expect(setup).toHaveTextContent('-£21,332.31');
+    expect(screen.getByText('Total tax £17,789.29 · Total NI £1,135.50')).toBeInTheDocument();
     expect(setup).not.toHaveTextContent(/effective rate/i);
   });
 
@@ -530,11 +539,13 @@ describe('submitted Director exploration (JGF-149)', () => {
     render(<StrategyComparisonTable />);
 
     act(() => store.setObjective('minimizeNI'));
-    expect(screen.queryByText('Lowest NI')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Comparison objective: lowest total NI/)).not.toBeInTheDocument();
     act(() => store.calculate());
     expect(result.current.activeScenario).toEqual(active);
     expect(result.current.exploration?.objectiveReference).toBe('allDividends');
-    expect(screen.getByText('All Dividends').closest('article')).toHaveTextContent('Lowest NI');
+    expect(
+      screen.getByRole('rowheader', { name: /^All Dividends/ }).closest('tr'),
+    ).toHaveTextContent('Reference');
 
     act(() => {
       store.setMinimumSalaryRequirement(20000);
@@ -542,10 +553,12 @@ describe('submitted Director exploration (JGF-149)', () => {
     });
     expect(result.current.activeScenario?.salary).toBe(20000);
     expect(result.current.exploration?.objectiveReference).toBe('optimalMix');
-    expect(screen.getByText('Baseline Mix').closest('article')).toHaveTextContent('Lowest NI');
-    expect(screen.getByText('All Dividends').closest('article')).toHaveTextContent(
-      'Comparison only',
-    );
+    expect(
+      screen.getByRole('rowheader', { name: /^Baseline Mix/ }).closest('tr'),
+    ).toHaveTextContent('Reference');
+    expect(
+      screen.getByRole('rowheader', { name: /^All Dividends/ }).closest('tr'),
+    ).toHaveTextContent('Comparison only');
 
     act(() => {
       store.setMinimumSalaryRequirement(80000);

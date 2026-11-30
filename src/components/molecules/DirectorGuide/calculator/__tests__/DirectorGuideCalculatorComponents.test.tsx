@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { trackCalendarDownloaded } from '@/lib/directorGuideAnalytics';
 import { calculateSalaryScenario } from '@/lib/tax/strategyComparison';
 import { useDirectorGuideStore } from '@/store/directorGuideStore';
+import { DirectorWarnings } from '../../dashboard/DirectorWarnings';
 import { KeyDates } from '../KeyDates';
 import { PensionGapWarning } from '../PensionGapWarning';
 import { SalarySlider } from '../SalarySlider';
@@ -244,15 +245,17 @@ describe('Director Intelligence calculator components', () => {
   });
 
   describe('StrategyComparisonTable', () => {
-    it('renders strategies and baseline message when near baseline', () => {
+    it('renders aligned options and names the take-home comparator', () => {
       setStoreState({ strategyComparison: createComparison() as never });
 
       render(<StrategyComparisonTable />);
-      expect(screen.getByText('Compare Strategies')).toBeInTheDocument();
+      expect(screen.getByRole('table', { name: 'Full-year pay options' })).toBeInTheDocument();
       expect(screen.getByText(/Salary and dividends are full-year estimates/)).toBeVisible();
-      expect(screen.getByText(/Closest to max take-home objective/i)).toBeInTheDocument();
-      expect(screen.getByText('-£4,000')).toBeInTheDocument();
-      expect(screen.getByText('Highest Take-Home')).toBeInTheDocument();
+      expect(
+        screen.getByText(/Take-home difference is shown against Baseline Mix/i),
+      ).toBeInTheDocument();
+      expect(screen.getByText('-£4,000.00')).toBeInTheDocument();
+      expect(screen.getByText('Reference')).toBeInTheDocument();
     });
 
     it.each([
@@ -302,7 +305,7 @@ describe('Director Intelligence calculator components', () => {
           } as never,
         });
 
-        render(<StrategyComparisonTable />);
+        render(<DirectorWarnings />);
 
         expect(
           screen.queryByText(/Salary already paid .* exceeds/)?.textContent?.match(/£[\d,.]+/g) ??
@@ -337,31 +340,29 @@ describe('Director Intelligence calculator components', () => {
       setStoreState({ strategyComparison: comparison as never, sliderSalary: 20000 });
 
       render(<StrategyComparisonTable />);
+      expect(screen.getByText('-£1,500.00')).toBeInTheDocument();
+      expect(screen.getByRole('rowheader', { name: /Your current pay/ })).toBeInTheDocument();
       expect(
-        screen.getByText(/Takes home £1,500 less per year vs max take-home/i),
-      ).toBeInTheDocument();
-      expect(screen.getByText('Your Setup')).toBeInTheDocument();
-      expect(screen.getByText(/Exceeds Profit/i)).toBeInTheDocument();
-    });
-
-    it('shows Your Setup empty state when no setup values are provided', () => {
-      setStoreState({ strategyComparison: createComparison() as never });
-
-      render(<StrategyComparisonTable />);
-
-      expect(screen.getByText('Your Setup')).toBeInTheDocument();
-      expect(screen.getByText(/Not set\./i)).toBeInTheDocument();
-      expect(
-        screen.getByText(
-          /Add your salary and dividends under Scenario options and existing pay to compare/i,
-        ),
+        screen.getByText(/Salary, dividends and company taxes exceed available/),
       ).toBeInTheDocument();
     });
 
-    it('renders submitted strategy cards as comparisons without draft controls', () => {
+    it('shows a direct entry action without an empty current-pay row', () => {
+      setStoreState({ strategyComparison: createComparison() as never });
+      const edit = jest.fn();
+      render(<StrategyComparisonTable onEditCurrentPay={edit} />);
+
+      expect(screen.queryByRole('rowheader', { name: 'Your current pay' })).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Compare my current pay' }));
+      expect(edit).toHaveBeenCalledTimes(1);
+    });
+
+    it('renders submitted strategy rows as comparisons without draft controls', () => {
       setStoreState({ strategyComparison: createComparison() as never });
       render(<StrategyComparisonTable />);
-      expect(screen.getByText('All Salary').closest('article')).toBeInTheDocument();
+      expect(
+        screen.getByRole('rowheader', { name: /^All Salary/ }).closest('tr'),
+      ).toBeInTheDocument();
       expect(screen.queryByRole('button', { name: /All Salary/i })).not.toBeInTheDocument();
     });
   });
@@ -439,7 +440,7 @@ describe('Director Intelligence calculator components', () => {
 
       render(<TaxPots />);
       expect(screen.getByText('Company tax and NI budget')).toBeInTheDocument();
-      expect(screen.getByText('Personal tax and loan budget')).toBeInTheDocument();
+      expect(screen.getByText('Personal tax budget')).toBeInTheDocument();
       expect(screen.getByText(/Illustrative annual budgets/i)).toBeInTheDocument();
     });
 
@@ -448,7 +449,7 @@ describe('Director Intelligence calculator components', () => {
 
       render(<TaxPots />);
       expect(mockCalculateSalaryScenario).not.toHaveBeenCalled();
-      expect(screen.getByText('Personal tax and loan budget')).toBeInTheDocument();
+      expect(screen.getByText('Personal tax budget')).toBeInTheDocument();
     });
   });
 });
