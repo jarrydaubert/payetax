@@ -28,6 +28,7 @@ describe('LegacyFigureRemoval', () => {
     render(<LegacyFigureRemoval />);
 
     expect(removeButton()).toHaveAccessibleDescription(/finish and close other PayeTax tabs/i);
+    expect(removeButton()).toHaveAccessibleDescription(/save figures again after removal/i);
     expect(remove).not.toHaveBeenCalled();
     await user.click(removeButton());
 

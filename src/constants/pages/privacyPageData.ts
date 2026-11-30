@@ -261,7 +261,7 @@ export const PRIVACY_STORAGE_INVENTORY: PrivacyStorageItem[] = [
     name: 'Historical calculator storage',
     type: 'localStorage (older versions)',
     purpose:
-      'Older versions could save PAYE inputs, Director inputs and a selected strategy, and the shared preference for remembering figures.',
+      'Earlier versions used payetax-remember-figures for the shared remembering preference, tax-calculator-storage for PAYE inputs and director-guide-storage for Director inputs and the selected strategy.',
     duration:
       'Can remain in the browser or installed app that saved it until removed. Use the removal action above.',
   },

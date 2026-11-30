@@ -40,8 +40,8 @@ export function LegacyFigureRemoval() {
     <div className='space-y-3 rounded-sm border border-border bg-background p-4'>
       <p id={warningId}>
         Older versions of PayeTax could save figures. Finish and close other PayeTax tabs and
-        installed app windows before removing them. An older version can clear an open calculation
-        when its saved data is removed.
+        installed app windows before removing saved figures. Older versions left open can clear an
+        open calculation or save figures again after removal.
       </p>
       <Button
         type='button'
