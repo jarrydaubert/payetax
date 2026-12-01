@@ -146,6 +146,98 @@ describe('EmailResultsDialog', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Send Results' }));
   }
 
+  const emailMessage = 'Please check your email address and try again.';
+  const scenarioMessage = 'Check your numbers and calculate again before emailing.';
+  const requestMessage = 'Could not send the email request. Try again.';
+  const serviceMessage = 'Email is temporarily unavailable. Try again later.';
+
+  test.each([
+    ['email', 400, { fieldErrors: { email: ['Private email detail'] } }, emailMessage, true],
+    [
+      'email and scenario',
+      400,
+      { fieldErrors: { email: ['Email detail'], input: ['Scenario detail'] } },
+      emailMessage,
+      true,
+    ],
+    [
+      'scenario',
+      400,
+      { fieldErrors: { input: ['Private scenario detail'] } },
+      scenarioMessage,
+      false,
+    ],
+    [
+      'tax year',
+      400,
+      { fieldErrors: { taxYear: ['Private year detail'] } },
+      scenarioMessage,
+      false,
+    ],
+    [
+      'form only',
+      400,
+      { formErrors: ['Private form detail'], fieldErrors: {} },
+      requestMessage,
+      false,
+    ],
+    ['unknown field', 400, { fieldErrors: { other: ['Private detail'] } }, requestMessage, false],
+    [
+      'malformed field',
+      400,
+      { fieldErrors: { email: ['Email detail', 1] } },
+      requestMessage,
+      false,
+    ],
+    ['empty field', 400, { fieldErrors: { email: [] } }, requestMessage, false],
+    ['unstructured 400', 400, null, requestMessage, false],
+    ['non-JSON 400', 400, undefined, requestMessage, false],
+    ['oversize', 413, null, requestMessage, false],
+    [
+      'rate limited',
+      429,
+      null,
+      'Too many requests. Please wait a minute before trying again.',
+      false,
+    ],
+    ['service failure', 500, null, serviceMessage, false],
+    ['service unavailable', 503, null, serviceMessage, false],
+  ] as const)(
+    'shows the local %s error and targets the correct field',
+    async (_label, status, details, message, invalid) => {
+      const response = new Response(null, { status });
+      const json = jest.spyOn(response, 'json');
+      if (details === undefined) {
+        json.mockRejectedValue(new Error('Raw parse failure'));
+      } else {
+        json.mockResolvedValue({ error: 'Raw server error', details });
+      }
+      global.fetch = jest.fn().mockResolvedValue(response);
+      render(dialog());
+      send('director@example.com');
+
+      const alert = await screen.findByRole('alert');
+      expect(alert.textContent).toBe(message);
+      const emailField = screen.getByLabelText('Email address');
+      expect(emailField).toHaveAttribute('aria-invalid', String(invalid));
+      expect(emailField).toHaveAttribute(
+        'aria-describedby',
+        invalid ? alert.id : screen.getByText(/receive a director pay and tax breakdown/).id,
+      );
+      expect(json).toHaveBeenCalledTimes(status === 400 ? 1 : 0);
+    },
+  );
+
+  test('uses a local connection message without invalidating the address', async () => {
+    global.fetch = jest.fn().mockRejectedValue(new Error('Raw transport error'));
+    render(dialog());
+    send('director@example.com');
+
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toBe('Could not connect. Check your connection and try again.');
+    expect(screen.getByLabelText('Email address')).toHaveAttribute('aria-invalid', 'false');
+  });
+
   test('discards success arriving after a forced close, before reopening for a new scenario', async () => {
     // Ignore abort deliberately so the stale completion guard is exercised as well.
     const reply = Promise.withResolvers<Response>();
@@ -169,12 +261,12 @@ describe('EmailResultsDialog', () => {
   });
 
   test('discards a stale error body without interrupting the new send, which can fail and retry', async () => {
-    const oldBody = Promise.withResolvers<{ error: string }>();
+    const oldBody = Promise.withResolvers<{ details: { fieldErrors: { email: string[] } } }>();
     const readOldBody = jest.fn(() => oldBody.promise);
     const newReply = Promise.withResolvers<Response>();
     const fetchMock = jest
       .fn<ReturnType<typeof fetch>, Parameters<typeof fetch>>()
-      .mockResolvedValueOnce({ ok: false, status: 500, json: readOldBody } as unknown as Response)
+      .mockResolvedValueOnce({ ok: false, status: 400, json: readOldBody } as unknown as Response)
       .mockReturnValueOnce(newReply.promise)
       .mockResolvedValueOnce(new Response(null, { status: 200 }));
     global.fetch = fetchMock;
@@ -192,7 +284,9 @@ describe('EmailResultsDialog', () => {
     send('scenario-b@example.com');
     // The dashboard can rebuild the payload without changing the current scenario.
     rerender(dialog({ ...scenarioB, emailInput: { ...scenarioB.emailInput } }));
-    await act(async () => oldBody.resolve({ error: 'Old request error' }));
+    await act(async () =>
+      oldBody.resolve({ details: { fieldErrors: { email: ['Old address error'] } } }),
+    );
 
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Sending...' })).toBeDisabled();
@@ -279,6 +373,12 @@ describe('EmailResultsDialog', () => {
     fireEvent.submit(form);
     expect(global.fetch).toHaveBeenCalledTimes(1);
     expect(screen.getByRole('alert')).toHaveTextContent(unavailableReason);
+    const guardedAddress = screen.getByLabelText('Email address');
+    expect(guardedAddress).toHaveAttribute('aria-invalid', 'false');
+    expect(guardedAddress).toHaveAttribute(
+      'aria-describedby',
+      screen.getByText(/receive a director pay and tax breakdown/).id,
+    );
 
     rerender(dialog({ comparison: { ...comparison, grossProfit: 60000 } }));
     expect(screen.getByRole('alert')).toHaveTextContent(unavailableReason);

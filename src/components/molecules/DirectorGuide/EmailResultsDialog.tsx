@@ -28,6 +28,42 @@ import { useDirectorGuideStore } from '@/store/directorGuideStore';
 
 const TAX_YEAR = CURRENT_TAX_YEAR;
 
+const REQUEST_FAILURE_MESSAGE = 'Could not send the email request. Try again.';
+
+interface RequestError {
+  message: string;
+  field?: 'email';
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function readValidationError(body: unknown): RequestError | null {
+  if (!(isRecord(body) && isRecord(body.details) && isRecord(body.details.fieldErrors))) {
+    return null;
+  }
+
+  const fields = body.details.fieldErrors;
+  const hasError = (field: 'email' | 'input' | 'taxYear') => {
+    if (!Object.hasOwn(fields, field)) return false;
+    const issues = fields[field];
+    return (
+      Array.isArray(issues) &&
+      issues.length > 0 &&
+      issues.every((issue) => typeof issue === 'string' && issue.trim().length > 0)
+    );
+  };
+
+  if (hasError('email')) {
+    return { message: 'Please check your email address and try again.', field: 'email' };
+  }
+  if (hasError('input') || hasError('taxYear')) {
+    return { message: 'Check your numbers and calculate again before emailing.' };
+  }
+  return null;
+}
+
 interface EmailResultsDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -50,9 +86,10 @@ export function EmailResultsDialog({
   const [email, setEmail] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [guardError, setGuardError] = useState('');
-  const [requestError, setRequestError] = useState('');
+  const [requestError, setRequestError] = useState<RequestError | null>(null);
   const [sentEmail, setSentEmail] = useState('');
-  const submitError = guardError || requestError;
+  const submitError = guardError || requestError?.message;
+  const emailError = !guardError && requestError?.field === 'email';
   const canSend = !unavailableReason && !!(comparison && emailInput);
   const sendableScenario = open && canSend ? comparison : null;
 
@@ -68,7 +105,7 @@ export function EmailResultsDialog({
       setGuardError('');
     }
     setIsLoading(false);
-    setRequestError('');
+    setRequestError(null);
     setSentEmail('');
 
     if (!sendableScenario) return;
@@ -106,7 +143,7 @@ export function EmailResultsDialog({
     const isCurrentRequest = () => requestRef.current === request;
 
     setGuardError('');
-    setRequestError('');
+    setRequestError(null);
     setIsLoading(true);
 
     try {
@@ -123,29 +160,28 @@ export function EmailResultsDialog({
 
       if (!isCurrentRequest()) return;
       if (!response.ok) {
-        // Parse structured error if available
-        const errorData = await response.json().catch(() => null);
-        if (!isCurrentRequest()) return;
-
-        if (response.status === 429) {
-          setRequestError('Too many requests. Please wait a minute before trying again.');
-          return;
+        if (response.status === 400) {
+          const body: unknown = await response.json().catch(() => null);
+          if (!isCurrentRequest()) return;
+          setRequestError(readValidationError(body) ?? { message: REQUEST_FAILURE_MESSAGE });
+        } else if (response.status === 429) {
+          setRequestError({
+            message: 'Too many requests. Please wait a minute before trying again.',
+          });
+        } else if (response.status >= 500) {
+          setRequestError({ message: 'Email is temporarily unavailable. Try again later.' });
+        } else {
+          setRequestError({ message: REQUEST_FAILURE_MESSAGE });
         }
-
-        if (response.status === 400 && errorData?.details) {
-          setRequestError('Please check your email address and try again.');
-          return;
-        }
-
-        throw new Error(errorData?.error || 'Failed to send email');
+        return;
       }
 
       trackEmailSent();
       setSentEmail(normalizedEmail);
       setEmail('');
-    } catch (error) {
+    } catch {
       if (isCurrentRequest()) {
-        setRequestError(error instanceof Error ? error.message : 'Please try again later');
+        setRequestError({ message: 'Could not connect. Check your connection and try again.' });
       }
     } finally {
       if (isCurrentRequest()) {
@@ -223,14 +259,14 @@ export function EmailResultsDialog({
                   onChange={(e) => {
                     setEmail(e.target.value);
                     setGuardError('');
-                    setRequestError('');
+                    setRequestError(null);
                   }}
                   onBlur={(e) => setEmail(e.target.value.trim())}
                   className='border-border/60 bg-background pl-10 text-foreground placeholder:text-muted-foreground'
                   disabled={isLoading}
                   autoFocus
-                  aria-invalid={!!submitError}
-                  aria-describedby={submitError ? `${emailInputId}-error` : `${emailInputId}-hint`}
+                  aria-invalid={emailError}
+                  aria-describedby={emailError ? `${emailInputId}-error` : `${emailInputId}-hint`}
                 />
               </div>
               <p id={`${emailInputId}-hint`} className='text-xs text-muted-foreground'>
