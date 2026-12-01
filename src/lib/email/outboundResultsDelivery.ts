@@ -5,7 +5,11 @@ import {
   generateDirectorEmailHtml,
   generateDirectorEmailText,
 } from '@/lib/email/directorResultsEmail';
-import { type SendOutboundEmailResult, sendOutboundEmail } from '@/lib/email/emailDelivery';
+import {
+  type OutboundEmailMessage,
+  type SendOutboundEmailResult,
+  sendOutboundEmail,
+} from '@/lib/email/emailDelivery';
 import { generatePayeEmailHtml, generatePayeEmailText } from '@/lib/email/payeResultsEmail';
 import { getPayePensionInputIssue, resolveTaxYear } from '@/lib/tax';
 import { calculateStrategyComparison } from '@/lib/tax/strategyComparison';
@@ -22,35 +26,39 @@ export function sendPayeResultsEmail(args: {
 }): Promise<
   OutboundResultsDeliveryResult | { ok: false; reason: 'invalid_pension'; message: string }
 > {
-  const calculationInput: TaxCalculationInput = {
-    ...args.input,
-    payPeriod: args.input.payPeriod as PayPeriod,
-    taxYear: args.input.taxYear as TaxYear,
-    incomeSources: args.input.incomeSources?.map((source, index) => ({
-      id: source.id ?? `email-source-${index}`,
-      label: source.label,
-      type: source.type,
-      amount: source.amount,
-      period: source.period as PayPeriod,
-    })),
-  };
+  let message: OutboundEmailMessage;
+  try {
+    const calculationInput: TaxCalculationInput = {
+      ...args.input,
+      payPeriod: args.input.payPeriod as PayPeriod,
+      taxYear: args.input.taxYear as TaxYear,
+      incomeSources: args.input.incomeSources?.map((source, index) => ({
+        id: source.id ?? `email-source-${index}`,
+        label: source.label,
+        type: source.type,
+        amount: source.amount,
+        period: source.period as PayPeriod,
+      })),
+    };
 
-  const results = calculateTax(calculationInput);
-  const pensionIssue = getPayePensionInputIssue(calculationInput, results);
-  if (pensionIssue) {
-    return Promise.resolve({ ok: false, reason: 'invalid_pension', message: pensionIssue });
-  }
+    const results = calculateTax(calculationInput);
+    const pensionIssue = getPayePensionInputIssue(calculationInput, results);
+    if (pensionIssue) {
+      return Promise.resolve({ ok: false, reason: 'invalid_pension', message: pensionIssue });
+    }
 
-  return sendOutboundEmail(
-    {
+    message = {
       from: process.env.BREVO_FROM_EMAIL || RESULTS_EMAIL_FROM,
       to: args.email,
       subject: `Your UK Tax Calculation - ${formatCurrency(results.netPay.annually)} take-home`,
       html: generatePayeEmailHtml(results),
       text: generatePayeEmailText(results),
-    },
-    'send-results',
-  );
+    };
+  } catch {
+    return Promise.resolve({ ok: false, reason: 'unexpected_error' });
+  }
+
+  return sendOutboundEmail(message, 'send-results');
 }
 
 export function sendDirectorResultsEmail(args: {
@@ -58,24 +66,28 @@ export function sendDirectorResultsEmail(args: {
   input: DirectorEmailInput;
   taxYear?: string;
 }): Promise<OutboundResultsDeliveryResult> {
-  const normalizedTaxYear = resolveTaxYear(args.taxYear);
-  const comparison = calculateStrategyComparison(args.input, normalizedTaxYear);
-  const recommendedStrategy = comparison.strategies[comparison.recommended];
-  const report = {
-    strategyName: recommendedStrategy.name,
-    financials: projectDirectorFinancials(comparison.grossProfit, recommendedStrategy),
-    savingsVsAllSalary: comparison.savingsVsAllSalary,
-    taxYear: args.taxYear,
-  };
+  let message: OutboundEmailMessage;
+  try {
+    const normalizedTaxYear = resolveTaxYear(args.taxYear);
+    const comparison = calculateStrategyComparison(args.input, normalizedTaxYear);
+    const recommendedStrategy = comparison.strategies[comparison.recommended];
+    const report = {
+      strategyName: recommendedStrategy.name,
+      financials: projectDirectorFinancials(comparison.grossProfit, recommendedStrategy),
+      savingsVsAllSalary: comparison.savingsVsAllSalary,
+      taxYear: args.taxYear,
+    };
 
-  return sendOutboundEmail(
-    {
+    message = {
       from: process.env.BREVO_FROM_EMAIL || RESULTS_EMAIL_FROM,
       to: args.email,
       subject: `Director Tax Strategy Report - ${formatCurrency(recommendedStrategy.takeHome)} Take-Home`,
       html: generateDirectorEmailHtml(report),
       text: generateDirectorEmailText(report),
-    },
-    'send-director-results',
-  );
+    };
+  } catch {
+    return Promise.resolve({ ok: false, reason: 'unexpected_error' });
+  }
+
+  return sendOutboundEmail(message, 'send-director-results');
 }
