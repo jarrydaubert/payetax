@@ -195,17 +195,31 @@ describe('/api/send-director-results POST', () => {
     expect(json).toEqual({ error: 'Invalid JSON body' });
   });
 
-  it('rejects invalid request bodies', async () => {
-    const POST = await loadRoute({ BREVO_API_KEY: 'test' });
-    const request = buildRequest({ email: 'bad' }, { origin: 'https://payetax.co.uk' });
-    const response = await POST(request);
-    const json = await response.json();
+  it.each([
+    ['email', { ...validPayload, email: 'director@localhost' }, ['email']],
+    ['scenario', { ...validPayload, input: { ...validPayload.input, revenue: -1 } }, ['input']],
+    ['tax year', { ...validPayload, taxYear: '1900-1901' }, ['taxYear']],
+    ['whole request', { ...validPayload, unexpectedField: true }, []],
+  ] as const)(
+    'returns the existing validation fields for an invalid %s',
+    async (_label, payload, keys) => {
+      const POST = await loadRoute({ BREVO_API_KEY: 'test' });
+      const response = await POST(buildRequest(payload, { origin: 'https://payetax.co.uk' }));
+      const json = await response.json();
 
-    expect(response.status).toBe(400);
-    expect(json.error).toBe('Invalid request data');
-    expect(json.details).toBeDefined();
-    expect(mockCaptureOperationalFailure).not.toHaveBeenCalled();
-  });
+      expect(response.status).toBe(400);
+      expect(json.error).toBe('Invalid request data');
+      expect(Object.keys(json.details.fieldErrors)).toEqual(keys);
+      if (keys.length === 0) {
+        expect(json.details.formErrors).toEqual([expect.any(String)]);
+      } else {
+        expect(json.details.fieldErrors[keys[0]]).toEqual([expect.any(String)]);
+        expect(json.details.formErrors).toEqual([]);
+      }
+      expect(sendResultsEmailMock).not.toHaveBeenCalled();
+      expect(mockCaptureOperationalFailure).not.toHaveBeenCalled();
+    },
+  );
 
   it('rejects likely bot requests using honeypot fields', async () => {
     const POST = await loadRoute({ BREVO_API_KEY: 'test' });
