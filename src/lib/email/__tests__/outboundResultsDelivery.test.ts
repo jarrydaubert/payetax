@@ -5,7 +5,8 @@
  * in, Brevo payload out. Network is mocked — no real email sends.
  */
 
-import type { PayeEmailInput } from '@/lib/validation/emailValidation';
+import { type PayeEmailInput, PayeEmailInputSchema } from '@/lib/validation/emailValidation';
+import salaryGuideFixtures from '@/test/payeVerificationFixtures/salary-guides-payroll-2026-27.json';
 import { sendPayeResultsEmail } from '../outboundResultsDelivery';
 
 const PAYE_INPUT: PayeEmailInput = {
@@ -42,6 +43,60 @@ describe('sendPayeResultsEmail', () => {
       delete process.env.BREVO_API_KEY;
     } else {
       process.env.BREVO_API_KEY = originalApiKey;
+    }
+  });
+
+  it('emails labelled annual and monthly PAYE deductions from the £40k fixture', async () => {
+    const fixture = salaryGuideFixtures.scenarios.find(({ id }) => id === 'salary-guide-40k-base');
+    if (!fixture) throw new Error('Missing salary-guide-40k-base fixture');
+
+    const result = await sendPayeResultsEmail({
+      email: 'user@example.com',
+      input: PayeEmailInputSchema.parse({ ...fixture.input, allowancesDeductions: 0 }),
+    });
+
+    expect(result).toEqual({ ok: true });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    const { htmlContent, textContent } = JSON.parse(String(init.body)) as {
+      htmlContent: string;
+      textContent: string;
+    };
+
+    const breakdown = htmlContent.match(/<thead>[\s\S]*?<\/tbody>/)?.[0] ?? '';
+    const [headers, ...rows] = [...breakdown.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/g)].map(
+      ([, row]) =>
+        [...row.matchAll(/<t([hd])\b[^>]*>([\s\S]*?)<\/t\1>/g)].map(([, , cell]) => cell.trim()),
+    );
+    expect(headers).toEqual(['Item', 'Annual', 'Monthly']);
+
+    const lines = textContent.split(/\r?\n/).map((line) => line.replace(/ +/g, ' '));
+    const currency = new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP' });
+    const { expected } = fixture;
+    const deductions = [
+      ['Income tax', 'Income Tax', expected.incomeTaxAnnual, expected.incomeTaxMonthly],
+      [
+        'National Insurance',
+        'National Insurance',
+        expected.nationalInsuranceAnnual,
+        expected.nationalInsuranceMonthly,
+      ],
+    ] as const;
+
+    for (const [htmlLabel, textLabel, annual, monthly] of deductions) {
+      if (annual === undefined || monthly === undefined) {
+        throw new Error(`Missing ${textLabel} amounts in salary-guide-40k-base`);
+      }
+      const annualDeduction = currency.format(-annual);
+      const monthlyDeduction = currency.format(-monthly);
+      expect(rows.find(([label]) => label === htmlLabel)).toEqual([
+        htmlLabel,
+        annualDeduction,
+        monthlyDeduction,
+      ]);
+      expect(lines.find((line) => line.startsWith(`${textLabel}:`))).toBe(
+        `${textLabel}: ${annualDeduction} (${monthlyDeduction}/mo)`,
+      );
     }
   });
 
