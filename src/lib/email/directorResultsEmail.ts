@@ -288,6 +288,22 @@ export function generateDirectorEmailHtml({
                   <td style="padding: 14px 0; text-align: right; font-family: Menlo, Consolas, monospace;">${formatCurrency(financials.grossPersonalCash)}</td>
                 </tr>
                 <tr style="border-bottom: 1px solid #e1dbce;">
+                  <td style="padding: 14px 0; color: #a6453c;">Income Tax</td>
+                  <td style="padding: 14px 0; text-align: right; color: #a6453c; font-family: Menlo, Consolas, monospace;">${formatCurrency(strategy.incomeTax)}</td>
+                </tr>
+                <tr style="border-bottom: 1px solid #e1dbce;">
+                  <td style="padding: 14px 0; color: #a6453c;">Employee NI</td>
+                  <td style="padding: 14px 0; text-align: right; color: #a6453c; font-family: Menlo, Consolas, monospace;">${formatCurrency(strategy.employeeNI)}</td>
+                </tr>
+                <tr style="border-bottom: 1px solid #e1dbce;">
+                  <td style="padding: 14px 0; color: #a6453c;">Dividend Tax</td>
+                  <td style="padding: 14px 0; text-align: right; color: #a6453c; font-family: Menlo, Consolas, monospace;">${formatCurrency(strategy.dividendTax)}</td>
+                </tr>
+                <tr style="border-bottom: 1px solid #e1dbce;">
+                  <td style="padding: 14px 0; color: #a6453c;">Student loan from this scenario</td>
+                  <td style="padding: 14px 0; text-align: right; color: #a6453c; font-family: Menlo, Consolas, monospace;">${formatCurrency(strategy.studentLoan)}</td>
+                </tr>
+                <tr style="border-bottom: 1px solid #e1dbce;">
                   <td style="padding: 14px 0; color: #a6453c;">Personal deductions</td>
                   <td style="padding: 14px 0; text-align: right; color: #a6453c; font-family: Menlo, Consolas, monospace;">${formatCurrency(financials.personalDeductions)}</td>
                 </tr>
