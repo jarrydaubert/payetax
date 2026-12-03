@@ -18,6 +18,11 @@ export const DIRECTOR_EMAIL_AUDIT_CASES: readonly DirectorEmailAuditCase[] = [
   { id: 'selected-dividends', selectedStrategy: 'allDividends', salary: 0, blocked: true },
   { id: 'minimum-ni-objective', objective: 'minimizeNI', blocked: true },
   { id: 'minimum-salary', form: { minimumSalaryRequirement: 20000 }, blocked: false },
+  {
+    id: 'four-personal-deductions',
+    form: { minimumSalaryRequirement: 36000, studentLoanPlans: ['plan2'] },
+    blocked: false,
+  },
   { id: 'scotland', form: { region: 'scotland', minimumSalaryRequirement: 20000 }, blocked: false },
   {
     id: 'pension-and-loans',

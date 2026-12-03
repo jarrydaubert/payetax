@@ -144,11 +144,41 @@ describe('Director display → email payload → server → HTML/text audit', ()
       expect(row(message.html, 'Dividends')).toBe(formatCurrency(reported.dividends));
       expect(row(message.html, 'Employer pension')).toBe(formatCurrency(reported.pension));
       expect(row(message.html, 'Corporation Tax')).toBe(formatCurrency(reported.corporationTax));
-      expect(row(message.html, 'Salary and dividends before deductions')).toBe(
-        formatCurrency(reported.salary + reported.dividends),
+      const deductions = [
+        ['Income Tax', formatCurrency(reported.incomeTax)],
+        ['Employee NI', formatCurrency(reported.employeeNI)],
+        ['Dividend Tax', formatCurrency(reported.dividendTax)],
+        ['Student loan from this scenario', formatCurrency(reported.studentLoan)],
+      ];
+      const html = new DOMParser().parseFromString(message.html, 'text/html');
+      const heading = [...html.querySelectorAll('th')].find(
+        (cell) => cell.textContent?.trim() === 'Personal cash from this company',
       );
-      expect(row(message.html, 'Personal deductions')).toBe(
-        formatCurrency(reported.totalPersonalTax),
+      const table = heading?.closest('table');
+      if (!table) throw new Error('Expected the personal cash section');
+      const rows = Array.from(table.rows);
+      const personalSection = rows.findIndex((row) => row.cells[0] === heading);
+      const expectedRows = [
+        [
+          'Salary and dividends before deductions',
+          formatCurrency(reported.salary + reported.dividends),
+        ],
+        ...deductions,
+        ['Personal deductions', formatCurrency(reported.totalPersonalTax)],
+      ];
+      expect(personalSection).toBeGreaterThanOrEqual(0);
+      const personalRows = rows
+        .slice(personalSection + 1, personalSection + 1 + expectedRows.length)
+        .map((row) =>
+          Array.from(row.cells, (cell) => cell.textContent?.replace(/\s+/g, ' ').trim()),
+        );
+      expect(personalRows).toEqual(expectedRows);
+
+      const textLines = message.text.split('\n').map((line) => line.replace(/\s+/g, ' ').trim());
+      const textSection = textLines.indexOf('ESTIMATED PERSONAL DEDUCTIONS (Annual)');
+      expect(textSection).toBeGreaterThanOrEqual(0);
+      expect(textLines.slice(textSection + 2, textSection + 2 + deductions.length)).toEqual(
+        deductions.map(([label, amount]) => `${label}: ${amount}`),
       );
       expect(row(message.html, 'Estimated take-home pay')).toBe(formatCurrency(reported.takeHome));
       expect(row(message.html, 'Company tax and NI budget')).toBe(
@@ -165,10 +195,6 @@ describe('Director display → email payload → server → HTML/text audit', ()
         ['Salary', reported.salary],
         ['Dividends', reported.dividends],
         ['Pension', reported.pension],
-        ['Income Tax', reported.incomeTax],
-        ['Employee NI', reported.employeeNI],
-        ['Dividend Tax', reported.dividendTax],
-        ['Student loan from this scenario', reported.studentLoan],
         ['Corporation Tax', reported.corporationTax],
         ['Employer NI', reported.employerNI],
       ] as const)
