@@ -124,6 +124,7 @@ export function ResultsTable({
   const scrollHintId = React.useId();
   const shouldReduceMotion = useMotionPreference();
   const currentTaxYear = results.calculationBasis?.taxYear ?? taxYear ?? CURRENT_TAX_YEAR;
+  const incomeTaxRegime = results.calculationBasis?.incomeTaxRegime;
 
   // Scroll indicators - recheck when periods change
   const containerRef = React.useRef<HTMLDivElement>(null);
@@ -139,8 +140,15 @@ export function ResultsTable({
     return calculateOptimalPension(
       results.grossSalary.annually,
       results.pensionContribution.annually,
+      currentTaxYear,
+      incomeTaxRegime,
     );
-  }, [results.grossSalary.annually, results.pensionContribution.annually]);
+  }, [
+    results.grossSalary.annually,
+    results.pensionContribution.annually,
+    currentTaxYear,
+    incomeTaxRegime,
+  ]);
 
   const codeLetter = isMarried ? parseTaxCode(taxCode, 0).letter : null;
   const codeBasis = results.taxCodeBasis;
@@ -327,10 +335,9 @@ export function ResultsTable({
       {taxTrapOptimization && onApplyPensionOptimization && (
         <div className={'mt-4'}>
           <TaxTrapInlineAlert
-            salary={results.grossSalary.annually}
+            taperThreshold={taxTrapOptimization.taperThreshold}
             suggestedPension={taxTrapOptimization.suggested}
             onApplyPension={onApplyPensionOptimization}
-            taxYear={currentTaxYear as TaxYear}
           />
         </div>
       )}

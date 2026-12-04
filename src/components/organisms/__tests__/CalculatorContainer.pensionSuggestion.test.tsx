@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { PayPeriod } from '@/constants/taxRates';
+import { type PayPeriod, SCOTTISH_TAX_RATES } from '@/constants/taxRates';
 import { parseCurrencyInput } from '@/lib/currencyInput';
 import type { TaxCalculationResults } from '@/lib/tax';
 import { useCalculatorStore } from '@/store/calculatorStore';
@@ -49,6 +49,75 @@ describe('Tax-trap pension suggestion (mounted real inputs, store and engine)', 
     ['monthly', 12, 1666.67],
     ['weekly', 52, 384.62],
   ];
+
+  it.each([
+    ['2023-2024', 'S1257L', 'Scotland', 6000, '£4,000'],
+    ['2026-2027', '', 'rUK', 0, '£10,000'],
+  ] as const)(
+    'explains the Personal Allowance taper for the %s result with tax code %s',
+    async (taxYear, taxCode, incomeTaxRegime, pensionContribution, suggestion) => {
+      const user = userEvent.setup();
+      const store = useCalculatorStore.getState();
+      store.setRegion('England');
+      store.setInput({
+        salary: 110000,
+        payPeriod: 'annually',
+        taxYear,
+        taxCode,
+        pensionContribution,
+        pensionContributionType: 'amount',
+      });
+      render(<CalculatorContainer />);
+      await user.click(screen.getByTestId('calculate-button'));
+
+      const apply = await screen.findByRole('button', { name: `Add ${suggestion} to Pension` });
+      const alert = screen.getByText('Tax Trap Alert').closest('[role="status"]');
+      expect(alert).toContainElement(apply);
+      expect(alert).toHaveTextContent(/standard Personal Allowance.*adjusted net income.*£100,000/);
+      expect(alert).toHaveTextContent('Your PAYE tax code may use a different allowance.');
+      expect(alert).not.toHaveTextContent(/60%|£5,000/);
+      const submittedResults = useCalculatorStore.getState().results;
+      expect(submittedResults?.calculationBasis).toMatchObject({ taxYear, incomeTaxRegime });
+
+      await user.click(apply);
+      const updated = useCalculatorStore.getState();
+      expect(updated.input.pensionContribution).toBe(10000);
+      expect(updated.results).toBe(submittedResults);
+
+      await user.click(screen.getByTestId('calculate-button'));
+      await waitFor(() => expect(screen.queryByText('Tax Trap Alert')).not.toBeInTheDocument());
+      expect(useCalculatorStore.getState().results?.pensionContribution.annually).toBe(10000);
+    },
+  );
+
+  it('reads the threshold from the submitted year and tax-code regime', async () => {
+    // Supported years and regimes currently share the same threshold.
+    const threshold = jest.replaceProperty(
+      SCOTTISH_TAX_RATES['2023-2024'],
+      'personalAllowanceReductionThreshold',
+      101000,
+    );
+    try {
+      const user = userEvent.setup();
+      const store = useCalculatorStore.getState();
+      store.setRegion('England');
+      store.setInput({
+        salary: 110000,
+        payPeriod: 'annually',
+        taxYear: '2023-2024',
+        taxCode: 'S1257L',
+      });
+      render(<CalculatorContainer />);
+      await user.click(screen.getByTestId('calculate-button'));
+
+      expect(
+        await screen.findByText(/adjusted net income rises above £101,000/),
+      ).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Add £9,000 to Pension' })).toBeInTheDocument();
+    } finally {
+      threshold.restore();
+    }
+  });
 
   it('rejects a stale suggestion callback after a draft edit', async () => {
     const user = userEvent.setup();

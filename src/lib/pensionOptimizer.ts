@@ -2,28 +2,16 @@
 /**
  * Pension Optimization Calculator for £100k Tax Trap
  *
- * Calculates optimal pension contributions for high earners in the tax trap zone
- * to avoid the 60% effective tax rate caused by personal allowance tapering.
- *
- * How the £100k Tax Trap Works:
- * - For every £2 earned over the PA reduction threshold, you lose £1 of personal allowance
- * - This creates an effective 60% tax rate (40% income tax + 20% from lost allowance)
- * - The personal allowance is fully lost at higher rate threshold
- *
- * Optimization Strategy:
- * - Contribute to pension to reduce taxable income below PA reduction threshold
- * - Each £1 contributed saves 60p in tax
- * - Pension contributions get 25% tax relief on top
- *
- * Note: Thresholds are fetched from TAX_RATES constants and vary by tax year
+ * Suggests an additional pension contribution to reduce adjusted net income to
+ * the Personal Allowance taper threshold for the selected tax policy.
  *
  * @module lib/pensionOptimizer
  * @since 1.0.0
  * @see {@link https://www.gov.uk/guidance/adjusted-net-income} HMRC guidance
  */
 
-import type { TaxYear } from '@/constants/taxRates';
 import { selectTaxPolicy } from '@/lib/tax';
+import type { PayeCalculationBasis } from '@/lib/types/calculator';
 
 const shouldLogWarnings = process.env.NODE_ENV !== 'production';
 
@@ -41,13 +29,15 @@ function logPensionWarning(message: string): void {
 }
 
 export interface PensionOptimization {
-  /** Suggested pension contribution to drop below £100k */
+  /** Additional pension contribution to reach or go below the taper threshold */
   suggested: number;
+  /** Adjusted net income threshold above which the standard Personal Allowance tapers */
+  taperThreshold: number;
   /** Amount of personal allowance lost in current position */
   allowanceLost: number;
-  /** Effective tax rate in the trap zone (always 60%) */
+  /** Rate used by the legacy rUK-only savings estimate */
   effectiveRate: number;
-  /** Tax savings from optimizing (contributing suggested amount) */
+  /** Legacy rUK-only savings estimate */
   savingsFromOptimizing: number;
   /** Whether optimization is beneficial */
   shouldOptimize: boolean;
@@ -58,18 +48,13 @@ export interface PensionOptimization {
  *
  * @param salary - Annual gross salary
  * @param currentPension - Current annual pension contribution (default: 0)
+ * @param taxYear - Tax year of the submitted calculation
+ * @param incomeTaxRegime - Income Tax regime resolved by the submitted calculation
  * @returns Optimization details or null if not in trap zone or invalid input
  * @throws {Error} Never throws - returns null for invalid inputs
  *
  * @example
- * const result = calculateOptimalPension(110000);
- * // Returns: {
- * //   suggested: 10000,
- * //   allowanceLost: 5000,
- * //   effectiveRate: 60,
- * //   savingsFromOptimizing: 6000,
- * //   shouldOptimize: true
- * // }
+ * calculateOptimalPension(110000)?.suggested; // 10000
  *
  * @example
  * // With existing pension - if trap is already avoided, returns null
@@ -84,7 +69,8 @@ export interface PensionOptimization {
 export function calculateOptimalPension(
   salary: number,
   currentPension = 0,
-  taxYear?: TaxYear,
+  taxYear?: string,
+  incomeTaxRegime: PayeCalculationBasis['incomeTaxRegime'] = 'rUK',
 ): PensionOptimization | null {
   if (!isValidSalary(salary)) {
     logPensionWarning(`[pensionOptimizer] Invalid salary input: ${salary}`);
@@ -98,7 +84,8 @@ export function calculateOptimalPension(
 
   // Resolve the tax policy through the single tax-domain selector (falls back to
   // the current year when omitted).
-  const { ruk: taxRates } = selectTaxPolicy(taxYear);
+  const { ruk, scottish } = selectTaxPolicy(taxYear);
+  const taxRates = incomeTaxRegime === 'Scotland' ? scottish : ruk;
   const paReductionThreshold = taxRates.personalAllowanceReductionThreshold; // £100,000
   const personalAllowance = taxRates.personalAllowance; // £12,570
   // Calculate point where PA is fully tapered to zero: threshold + (PA × 2)
@@ -120,8 +107,7 @@ export function calculateOptimalPension(
   // Capped at full personal allowance
   const allowanceLost = Math.min(excessOver100k / 2, personalAllowance);
 
-  // Effective rate is always 60% in this zone
-  // (40% income tax + 20% from losing personal allowance)
+  // Legacy rUK-only estimate for existing callers.
   const effectiveRate = 60;
 
   // Suggest contributing ADDITIONAL amount to drop adjusted income back to £100k
@@ -130,8 +116,7 @@ export function calculateOptimalPension(
   const additionalNeeded = Math.ceil(excessOver100k / 1000) * 1000;
   const suggested = additionalNeeded;
 
-  // Calculate tax savings: 60% of contribution saved in tax
-  // Plus 25% tax relief on pension contribution
+  // Keep the legacy estimate for the rounded contribution.
   const savingsFromOptimizing = suggested * 0.6;
 
   // Optimization is beneficial if adjusted income is above PA reduction threshold
@@ -139,6 +124,7 @@ export function calculateOptimalPension(
 
   return {
     suggested,
+    taperThreshold: paReductionThreshold,
     allowanceLost,
     effectiveRate,
     savingsFromOptimizing,

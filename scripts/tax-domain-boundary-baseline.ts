@@ -92,11 +92,6 @@ const BASELINE_ENTRIES = [
   ],
   ['src/components/molecules/TaxRatesOverview.tsx', '@/lib/taxCalculator', ['calculateTax']],
   [
-    'src/components/molecules/TaxTrapInlineAlert.tsx',
-    '@/constants/taxRates',
-    ['CURRENT_TAX_YEAR', 'TAX_RATES', 'type:TaxYear'],
-  ],
-  [
     'src/components/organisms/CalculatorContent.tsx',
     '@/constants/taxRates',
     ['CURRENT_TAX_YEAR', 'TAX_RATES'],
@@ -139,7 +134,6 @@ const BASELINE_ENTRIES = [
   ['src/lib/email/outboundResultsDelivery.ts', '@/lib/taxCalculator', ['calculateTax']],
   ['src/lib/email/payeResultsEmail.ts', '@/lib/taxCalculator', ['type:TaxCalculationResults']],
   ['src/lib/metadata.ts', '@/constants/taxRates', ['CURRENT_TAX_YEAR']],
-  ['src/lib/pensionOptimizer.ts', '@/constants/taxRates', ['type:TaxYear']],
   [
     'src/lib/periodCalculator.ts',
     '@/constants/taxRates',
