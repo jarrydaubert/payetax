@@ -1,7 +1,7 @@
 'use client';
 
 import { ArrowDown, Mail } from 'lucide-react';
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { type MouseEvent, useCallback, useEffect, useId, useRef, useState } from 'react';
 import {
   KeyDates,
   PensionGapWarning,
@@ -58,6 +58,7 @@ export function DirectorDashboard() {
   const inputsHeading = useRef<HTMLHeadingElement>(null);
   const currentPayDisclosure = useRef<HTMLDetailsElement>(null);
   const resultsHeading = useRef<HTMLHeadingElement>(null);
+  const emailOpenerRef = useRef<HTMLButtonElement>(null);
   const [emailDialogOpen, setEmailDialogOpen] = useState(false);
   const formData = useSubmittedDirectorForm();
   const comparison = useStrategyComparison();
@@ -228,12 +229,16 @@ export function DirectorDashboard() {
   useEffect(() => {
     if (!canEmail) setEmailDialogOpen(false);
   }, [canEmail]);
-  const openEmailDialog = useCallback(() => {
-    const state = useDirectorGuideStore.getState();
-    if (canEmail && state.strategyComparison === comparison && hasCurrentDirectorResults(state)) {
-      setEmailDialogOpen(true);
-    }
-  }, [canEmail, comparison]);
+  const openEmailDialog = useCallback(
+    (event: MouseEvent<HTMLButtonElement>) => {
+      const state = useDirectorGuideStore.getState();
+      if (canEmail && state.strategyComparison === comparison && hasCurrentDirectorResults(state)) {
+        emailOpenerRef.current = event.currentTarget;
+        setEmailDialogOpen(true);
+      }
+    },
+    [canEmail, comparison],
+  );
 
   return (
     <TooltipProvider>
@@ -458,6 +463,7 @@ export function DirectorDashboard() {
       <EmailResultsDialog
         open={emailDialogOpen && canEmail}
         onOpenChange={setEmailDialogOpen}
+        openerRef={emailOpenerRef}
         comparison={comparison}
         emailInput={emailInput}
         unavailableReason={emailUnavailableReason}
