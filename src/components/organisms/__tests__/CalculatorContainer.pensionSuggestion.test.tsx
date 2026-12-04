@@ -15,8 +15,9 @@ const expected = payrollFixtures.scenarios.find(
 if (!expected) throw new Error('Missing independent £100k payroll fixture');
 const expectedTax = expected.incomeTaxAnnual;
 const expectedNI = expected.nationalInsuranceAnnual;
-if (expectedTax === undefined || expectedNI === undefined) {
-  throw new Error('Missing tax/NI expectations in independent £100k payroll fixture');
+const expectedAllowance = expected.taxFreeAmount;
+if (expectedTax === undefined || expectedNI === undefined || expectedAllowance === undefined) {
+  throw new Error('Missing tax, NI or allowance expectations in independent £100k payroll fixture');
 }
 
 const expectPayrollForCashPay = (result: TaxCalculationResults, cashPay: number) => {
@@ -49,6 +50,68 @@ describe('Tax-trap pension suggestion (mounted real inputs, store and engine)', 
     ['monthly', 12, 1666.67],
     ['weekly', 52, 384.62],
   ];
+
+  it('does not suggest a pension when adjusted net income is £100,000 to the penny', async () => {
+    const user = userEvent.setup();
+    useCalculatorStore.getState().setInput({
+      salary: 132000.01,
+      payPeriod: 'annually',
+      taxYear: '2026-2027',
+      taxCode: '',
+      pensionContribution: 32000.01,
+      pensionContributionType: 'amount',
+      pensionMethod: 'salary-sacrifice',
+    });
+    render(<CalculatorContainer />);
+    await user.click(screen.getByTestId('calculate-button'));
+
+    const result = useCalculatorStore.getState().results;
+    const adjustedIncome = result?.calculationBasis?.pay.adjustedNetIncome.annual;
+    // The entered amounts differ by exactly £100,000. Binary subtraction lands just above it.
+    expect(adjustedIncome).toBeGreaterThan(100000);
+    expect(adjustedIncome).toBeCloseTo(100000, 2);
+    expect(result?.taxFreeAmount).toBe(expectedAllowance);
+    expect(result?.incomeTax.annually).toBe(expectedTax);
+    expect(result?.nationalInsurance.annually).toBe(expectedNI);
+    expect(result?.netPay.annually).toBeCloseTo(expected.netPayAnnual, 2);
+    expect(screen.queryByText('Tax Trap Alert')).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['one penny above the threshold', 132000.02, 32000.01, 0, 33000.01],
+    ['the first £1 of allowance reduction', 132002, 32000, 1, 33000],
+  ] as const)(
+    'keeps the suggested addition for %s',
+    async (_label, salary, pension, reduction, totalPension) => {
+      const user = userEvent.setup();
+      useCalculatorStore.getState().setInput({
+        salary,
+        payPeriod: 'annually',
+        taxYear: '2026-2027',
+        taxCode: '',
+        pensionContribution: pension,
+        pensionContributionType: 'amount',
+        pensionMethod: 'salary-sacrifice',
+      });
+      render(<CalculatorContainer />);
+      const calculate = screen.getByTestId('calculate-button');
+      await user.click(calculate);
+
+      const submitted = useCalculatorStore.getState().results;
+      expect(submitted?.taxFreeAmount).toBe(expectedAllowance - reduction);
+      const apply = await screen.findByRole('button', { name: 'Add £1,000 to Pension' });
+      await user.click(apply);
+      expect(useCalculatorStore.getState().input.pensionContribution).toBe(totalPension);
+      expect(useCalculatorStore.getState().results).toBe(submitted);
+      expect(useCalculatorStore.getState().results?.pensionContribution.annually).toBe(pension);
+
+      await user.click(calculate);
+      const recalculated = useCalculatorStore.getState().results;
+      expect(recalculated?.pensionContribution.annually).toBe(totalPension);
+      expect(recalculated?.taxFreeAmount).toBe(expectedAllowance);
+      expect(screen.queryByText('Tax Trap Alert')).not.toBeInTheDocument();
+    },
+  );
 
   it.each([
     ['2023-2024', 'S1257L', 'Scotland', 6000, '£4,000'],

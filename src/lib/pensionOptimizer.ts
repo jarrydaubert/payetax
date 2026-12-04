@@ -10,7 +10,7 @@
  * @see {@link https://www.gov.uk/guidance/adjusted-net-income} HMRC guidance
  */
 
-import { selectTaxPolicy } from '@/lib/tax';
+import { roundToPence, selectTaxPolicy } from '@/lib/tax';
 import type { PayeCalculationBasis } from '@/lib/types/calculator';
 
 const shouldLogWarnings = process.env.NODE_ENV !== 'production';
@@ -95,8 +95,8 @@ export function calculateOptimalPension(
   const adjustedIncome = salary - currentPension;
 
   // Only applies to PA reduction zone (exclusive of threshold, inclusive until full taper)
-  // Check ADJUSTED income, not gross salary - pension contributions reduce this
-  if (adjustedIncome <= paReductionThreshold || adjustedIncome > fullTaperPoint) {
+  // A floating-point remainder at the lower bound must not trigger a suggestion.
+  if (roundToPence(adjustedIncome) <= paReductionThreshold || adjustedIncome > fullTaperPoint) {
     return null;
   }
 
