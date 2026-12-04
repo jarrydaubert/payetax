@@ -261,7 +261,10 @@ export function EmailResultsDialog({
               <Button
                 type='button'
                 variant='ghost'
-                onClick={() => setSentEmail('')}
+                onClick={() => {
+                  setEmail('');
+                  setSentEmail('');
+                }}
                 className='text-muted-foreground hover:text-foreground'
               >
                 <RotateCcw className='mr-2 h-4 w-4' aria-hidden='true' />

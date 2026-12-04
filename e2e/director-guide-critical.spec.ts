@@ -1281,8 +1281,12 @@ test.describe('Director Intelligence critical @critical', () => {
     });
 
     await openDirectorGuide(page);
-    await fillCurrencyInput(visibleInputByTestId(page, 'director-revenue-input'), 100000);
-    await fillCurrencyInput(visibleInputByTestId(page, 'director-expenses-input'), 20000);
+    const revenue = visibleInputByTestId(page, 'director-revenue-input');
+    const expenses = visibleInputByTestId(page, 'director-expenses-input');
+    await fillCurrencyInput(revenue, 100000);
+    await fillCurrencyInput(expenses, 20000);
+    await expectNumericValue(revenue, 100000);
+    await expectNumericValue(expenses, 20000);
     await selectEngland(page);
     await calculateAndView(page);
 
@@ -1292,7 +1296,10 @@ test.describe('Director Intelligence critical @critical', () => {
     const address = dialog.getByRole('textbox', { name: 'Email address' });
     const status = dialog.getByRole('status');
     const close = dialog.getByRole('button', { name: 'Close', exact: true });
-    const footerClose = close.filter({ hasNot: page.locator('span.sr-only') });
+    const sendAnother = dialog.getByRole('button', { name: 'Send Another' });
+    const footerClose = sendAnother
+      .locator('..')
+      .getByRole('button', { name: 'Close', exact: true });
     const expectRestoredFocus = async () => {
       await expect(dialog).toHaveCount(0);
       await expect
@@ -1313,7 +1320,7 @@ test.describe('Director Intelligence critical @critical', () => {
     await expect(footerClose).toBeFocused();
     expect(requests).toBe(1);
 
-    await dialog.getByRole('button', { name: 'Send Another' }).press('Enter');
+    await sendAnother.press('Enter');
     await expect(address).toBeFocused();
     await expect(address).toHaveValue('');
     await expect(status).toHaveText('');
