@@ -10,7 +10,15 @@
 
 import { Mail, RotateCcw } from 'lucide-react';
 import Link from 'next/link';
-import { type FormEvent, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import {
+  type FormEvent,
+  type RefObject,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -67,6 +75,7 @@ function readValidationError(body: unknown): RequestError | null {
 interface EmailResultsDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  openerRef: RefObject<HTMLButtonElement | null>;
   comparison: StrategyComparison | null;
   emailInput: DirectorEmailInput | null;
   unavailableReason?: string | null;
@@ -75,6 +84,7 @@ interface EmailResultsDialogProps {
 export function EmailResultsDialog({
   open,
   onOpenChange,
+  openerRef,
   comparison,
   emailInput,
   unavailableReason = null,
@@ -82,6 +92,8 @@ export function EmailResultsDialog({
   const renderedState = useDirectorGuideStore();
   const emailInputId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const successCloseRef = useRef<HTMLButtonElement>(null);
   const requestRef = useRef<AbortController | null>(null);
   const [email, setEmail] = useState('');
   const [isLoading, setIsLoading] = useState(false);
@@ -115,6 +127,14 @@ export function EmailResultsDialog({
       request?.abort();
     };
   }, [open, sendableScenario]);
+
+  useLayoutEffect(() => {
+    if (!(open && sentEmail)) return;
+    const active = document.activeElement;
+    if (active === document.body || active === dialogRef.current) {
+      successCloseRef.current?.focus();
+    }
+  }, [open, sentEmail]);
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -199,7 +219,18 @@ export function EmailResultsDialog({
 
   return (
     <Dialog open={open} onOpenChange={handleClose}>
-      <DialogContent className='rounded-sm border-border/60 bg-card text-card-foreground shadow-none sm:max-w-md'>
+      <DialogContent
+        ref={dialogRef}
+        className='rounded-sm border-border/60 bg-card text-card-foreground shadow-none sm:max-w-md'
+        onCloseAutoFocus={(event) => {
+          const opener = openerRef.current;
+          openerRef.current = null;
+          if (opener?.isConnected && !opener.disabled) {
+            event.preventDefault();
+            opener.focus();
+          }
+        }}
+      >
         <DialogHeader>
           <DialogTitle className='flex items-center gap-2 text-card-foreground'>
             <Mail className='size-5' aria-hidden='true' />
@@ -216,13 +247,17 @@ export function EmailResultsDialog({
           </DialogDescription>
         </DialogHeader>
 
-        {sentEmail ? (
-          <div className='mt-4 space-y-4'>
-            <div className='rounded-sm border border-success/30 bg-success/10 p-4 text-sm text-success'>
-              Results sent to {sentEmail}. You can close this dialog or send the report to a
-              different address.
-            </div>
-            <div className='flex justify-end gap-3'>
+        <div className='mt-4'>
+          <div role='status' aria-atomic='true'>
+            {sentEmail && (
+              <div className='rounded-sm border border-success/30 bg-success/10 p-4 text-sm text-success'>
+                Results sent to {sentEmail}. You can close this dialog or send the report to a
+                different address.
+              </div>
+            )}
+          </div>
+          {sentEmail ? (
+            <div className='mt-4 flex justify-end gap-3'>
               <Button
                 type='button'
                 variant='ghost'
@@ -232,76 +267,81 @@ export function EmailResultsDialog({
                 <RotateCcw className='mr-2 h-4 w-4' aria-hidden='true' />
                 Send Another
               </Button>
-              <Button type='button' variant='outline' onClick={() => onOpenChange(false)}>
+              <Button
+                ref={successCloseRef}
+                type='button'
+                variant='outline'
+                onClick={() => onOpenChange(false)}
+              >
                 Close
               </Button>
             </div>
-          </div>
-        ) : (
-          <form onSubmit={handleSubmit} className='mt-4 space-y-4'>
-            <div className='space-y-2'>
-              <label htmlFor={emailInputId} className='text-sm font-medium text-card-foreground'>
-                Email address
-              </label>
-              <div className='relative'>
-                <Mail
-                  className='absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground'
-                  aria-hidden='true'
-                />
-                <Input
-                  ref={inputRef}
-                  id={emailInputId}
-                  type='email'
-                  required
-                  autoComplete='email'
-                  placeholder='you@example.com'
-                  value={email}
-                  onChange={(e) => {
-                    setEmail(e.target.value);
-                    setGuardError('');
-                    setRequestError(null);
-                  }}
-                  onBlur={(e) => setEmail(e.target.value.trim())}
-                  className='border-border/60 bg-background pl-10 text-foreground placeholder:text-muted-foreground'
-                  disabled={isLoading}
-                  autoFocus
-                  aria-invalid={emailError}
-                  aria-describedby={emailError ? `${emailInputId}-error` : `${emailInputId}-hint`}
-                />
+          ) : (
+            <form onSubmit={handleSubmit} className='space-y-4'>
+              <div className='space-y-2'>
+                <label htmlFor={emailInputId} className='text-sm font-medium text-card-foreground'>
+                  Email address
+                </label>
+                <div className='relative'>
+                  <Mail
+                    className='absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground'
+                    aria-hidden='true'
+                  />
+                  <Input
+                    ref={inputRef}
+                    id={emailInputId}
+                    type='email'
+                    required
+                    autoComplete='email'
+                    placeholder='you@example.com'
+                    value={email}
+                    onChange={(e) => {
+                      setEmail(e.target.value);
+                      setGuardError('');
+                      setRequestError(null);
+                    }}
+                    onBlur={(e) => setEmail(e.target.value.trim())}
+                    className='border-border/60 bg-background pl-10 text-foreground placeholder:text-muted-foreground'
+                    disabled={isLoading}
+                    autoFocus
+                    aria-invalid={emailError}
+                    aria-describedby={emailError ? `${emailInputId}-error` : `${emailInputId}-hint`}
+                  />
+                </div>
+                <p id={`${emailInputId}-hint`} className='text-xs text-muted-foreground'>
+                  You&apos;ll receive a director pay and tax breakdown. Company key dates are not
+                  included.
+                </p>
+                {submitError && (
+                  <p id={`${emailInputId}-error`} className='text-sm text-destructive' role='alert'>
+                    {submitError}
+                  </p>
+                )}
               </div>
-              <p id={`${emailInputId}-hint`} className='text-xs text-muted-foreground'>
-                You&apos;ll receive a director pay and tax breakdown. Company key dates are not
-                included.
-              </p>
-              {submitError && (
-                <p id={`${emailInputId}-error`} className='text-sm text-destructive' role='alert'>
-                  {submitError}
+
+              {unavailableReason && (
+                <p role='status' className='text-sm text-warning'>
+                  {unavailableReason}
                 </p>
               )}
-            </div>
 
-            {unavailableReason && (
-              <p role='status' className='text-sm text-warning'>
-                {unavailableReason}
-              </p>
-            )}
-
-            <div className='flex justify-end gap-3'>
-              <Button
-                type='button'
-                variant='ghost'
-                onClick={handleClose}
-                disabled={isLoading}
-                className='text-muted-foreground hover:text-foreground'
-              >
-                Cancel
-              </Button>
-              <Button type='submit' disabled={isLoading || !email.trim() || !canSend}>
-                {isLoading ? 'Sending...' : 'Send Results'}
-              </Button>
-            </div>
-          </form>
-        )}
+              <div className='flex justify-end gap-3'>
+                <Button
+                  type='button'
+                  variant='ghost'
+                  onClick={handleClose}
+                  disabled={isLoading}
+                  className='text-muted-foreground hover:text-foreground'
+                >
+                  Cancel
+                </Button>
+                <Button type='submit' disabled={isLoading || !email.trim() || !canSend}>
+                  {isLoading ? 'Sending...' : 'Send Results'}
+                </Button>
+              </div>
+            </form>
+          )}
+        </div>
       </DialogContent>
     </Dialog>
   );

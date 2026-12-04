@@ -135,6 +135,7 @@ describe('EmailResultsDialog', () => {
     <EmailResultsDialog
       open
       onOpenChange={jest.fn()}
+      openerRef={{ current: null }}
       comparison={comparison}
       emailInput={directorEmailInput}
       {...props}
@@ -332,6 +333,7 @@ describe('EmailResultsDialog', () => {
       <EmailResultsDialog
         open={true}
         onOpenChange={onOpenChange}
+        openerRef={{ current: null }}
         comparison={comparison}
         emailInput={directorEmailInput}
       />,
@@ -361,12 +363,13 @@ describe('EmailResultsDialog', () => {
       <EmailResultsDialog
         open={true}
         onOpenChange={onOpenChange}
+        openerRef={{ current: null }}
         comparison={comparison}
         emailInput={directorEmailInput}
         unavailableReason={unavailableReason}
       />,
     );
-    expect(screen.getByRole('status')).toHaveTextContent(unavailableReason);
+    expect(screen.getByText(unavailableReason)).toHaveAttribute('role', 'status');
     expect(screen.getByRole('button', { name: 'Send Results' })).toBeDisabled();
     const form = screen.getByLabelText('Email address').closest('form');
     if (!form) throw new Error('Expected email form');

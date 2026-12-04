@@ -1208,7 +1208,11 @@ test.describe('Director Intelligence critical @critical', () => {
       input.dispatchEvent(new Event('input', { bubbles: true }));
       form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
     });
-    await expect(page.getByRole('dialog', { name: 'Email Your Results' })).toBeHidden();
+    await expect(
+      page.getByRole('dialog', { name: 'Email Your Results', includeHidden: true }),
+    ).toHaveCount(0);
+    await expect(page.locator('body')).toBeFocused();
+    await expect(page.getByText(/Results sent to/)).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Email My Results' })).toHaveCount(0);
     expect(requests).toEqual([]);
   });
@@ -1265,51 +1269,94 @@ test.describe('Director Intelligence critical @critical', () => {
     await expect(page.getByRole('heading', { name: 'Estimated draw this month' })).toHaveCount(0);
   });
 
-  test('Normal mode: calculates and can email results @critical', async ({ page }) => {
-    await page.emulateMedia({ reducedMotion: 'reduce' });
-
-    await page.goto('/tools/director-guide', { waitUntil: 'domcontentloaded', timeout: 60000 });
-
-    const revenueInput = visibleInputByTestId(page, 'director-revenue-input');
-    const expensesInput = visibleInputByTestId(page, 'director-expenses-input');
-
-    await fillCurrencyInput(revenueInput, 100000);
-    await fillCurrencyInput(expensesInput, 20000);
-
-    // Guard against controlled-currency inputs sometimes missing the onChange (flaky in CI when typing fast).
-    await expectNumericValue(revenueInput, 100000);
-    await expectNumericValue(expensesInput, 20000);
-
-    await selectDropdownOption(
-      page,
-      page.locator('[data-testid="director-region-select"]:visible').first(),
-      'England',
-    );
-
-    await calculateAndView(page);
-
-    // Mock email endpoint to avoid sending real emails.
+  test('JGF-55: successful email is announced and focus is restored @critical', async ({
+    page,
+  }) => {
+    const reply = Promise.withResolvers<void>();
+    let requests = 0;
     await page.route('/api/send-director-results', async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({ ok: true }),
-      });
+      requests++;
+      if (requests === 2) await reply.promise;
+      await route.fulfill({ json: { success: true } });
     });
 
-    // The email action is available for the submitted result.
-    const emailResultsButton = page.getByRole('button', { name: 'Email My Results' });
-    await emailResultsButton.scrollIntoViewIfNeeded();
-    await expect(emailResultsButton).toBeVisible();
+    await openDirectorGuide(page);
+    await fillCurrencyInput(visibleInputByTestId(page, 'director-revenue-input'), 100000);
+    await fillCurrencyInput(visibleInputByTestId(page, 'director-expenses-input'), 20000);
+    await selectEngland(page);
+    await calculateAndView(page);
 
-    await emailResultsButton.click();
-    await expect(page.getByLabel('Email address')).toBeVisible();
+    const opener = page.getByRole('button', { name: 'Email My Results', exact: true });
+    const originalOpener = await opener.elementHandle();
+    const dialog = page.getByRole('dialog', { name: 'Email Your Results', includeHidden: true });
+    const address = dialog.getByRole('textbox', { name: 'Email address' });
+    const status = dialog.getByRole('status');
+    const close = dialog.getByRole('button', { name: 'Close', exact: true });
+    const footerClose = close.filter({ hasNot: page.locator('span.sr-only') });
+    const expectRestoredFocus = async () => {
+      await expect(dialog).toHaveCount(0);
+      await expect
+        .poll(() => originalOpener.evaluate((button) => button === document.activeElement))
+        .toBe(true);
+    };
 
-    await page.getByLabel('Email address').fill('test@example.com');
-    await page.getByRole('button', { name: /Send Results/i }).click();
+    await opener.press('Enter');
+    await expect(address).toBeFocused();
+    await expect(status).toHaveText('');
+    await expect(status).toHaveAttribute('aria-atomic', 'true');
+    const originalStatus = await status.elementHandle();
 
-    // Dialog should close on success.
-    await expect(page.getByLabel('Email address')).toBeHidden();
+    await address.fill('director-jgf55@example.com');
+    await address.press('Enter');
+    await expect(status).toContainText('Results sent to director-jgf55@example.com.');
+    expect(await status.evaluate((node, original) => node === original, originalStatus)).toBe(true);
+    await expect(footerClose).toBeFocused();
+    expect(requests).toBe(1);
+
+    await dialog.getByRole('button', { name: 'Send Another' }).press('Enter');
+    await expect(address).toBeFocused();
+    await expect(address).toHaveValue('');
+    await expect(status).toHaveText('');
+    expect(await status.evaluate((node, original) => node === original, originalStatus)).toBe(true);
+    expect(requests).toBe(1);
+
+    await address.fill('director-repeat@example.com');
+    const privacy = dialog.getByRole('link', { name: 'privacy policy' });
+    try {
+      await address.press('Enter');
+      await expect.poll(() => requests).toBe(2);
+      await page.keyboard.press('Escape');
+      await expect(dialog).toBeVisible();
+      await expect(dialog.getByRole('button', { name: 'Sending...' })).toBeDisabled();
+      await expect(status).toHaveText('');
+      await privacy.focus();
+    } finally {
+      reply.resolve();
+    }
+    await expect(status).toContainText('Results sent to director-repeat@example.com.');
+    await expect(privacy).toBeFocused();
+    await footerClose.press('Enter');
+    await expectRestoredFocus();
+
+    await opener.press('Enter');
+    await dialog.getByRole('button', { name: 'Cancel' }).press('Enter');
+    await expectRestoredFocus();
+
+    await opener.press('Enter');
+    await expect(address).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expectRestoredFocus();
+
+    await opener.click();
+    await close.click();
+    await expectRestoredFocus();
+
+    await opener.click();
+    await expect(address).toBeFocused();
+    // Click the overlay, outside the centered dialog.
+    await page.mouse.click(1, 1);
+    await expectRestoredFocus();
+    expect(requests).toBe(2);
   });
 
   test('JGF-51: Survival explains the period loss and shows VAT guidance without a verdict @critical', async ({
