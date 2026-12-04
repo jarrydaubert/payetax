@@ -1,20 +1,8 @@
 /**
  * Tax Trap Inline Alert Component
  *
- * Single-line compact alert displayed below the results table when user is in the £100k-£125k tax trap.
- * Shows the scenario they're in and suggests pension optimization with a clear call-to-action.
- * Can be dismissed by user - preference is saved to localStorage.
- *
- * Uses design tokens: SIZE_5 for alert icon, SIZE_4 for button icons
- *
- * @example
- * ```tsx
- * <TaxTrapInlineAlert
- *   salary={110000}
- *   suggestedPension={10000}
- *   onOptimizeClick={() => handleOptimize()}
- * />
- * ```
+ * Explains the Personal Allowance taper and offers the pension suggestion
+ * below the results table. The dismissal preference is saved to localStorage.
  */
 'use client';
 
@@ -22,18 +10,15 @@ import { AlertTriangle, ArrowRight, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import { CURRENT_TAX_YEAR, TAX_RATES, type TaxYear } from '@/constants/taxRates';
 import { cn, formatCurrency } from '@/lib/utils';
 
 interface TaxTrapInlineAlertProps {
-  /** Current annual gross salary */
-  salary: number;
+  /** Adjusted net income threshold above which the standard Personal Allowance tapers */
+  taperThreshold: number;
   /** Additional annual pension contribution amount */
   suggestedPension: number;
   /** Callback when user clicks optimize button - receives the suggested pension amount */
   onApplyPension?: (amount: number) => void;
-  /** Tax year to use for rates and thresholds (defaults to latest available tax year) */
-  taxYear?: TaxYear;
 }
 
 /**
@@ -42,10 +27,9 @@ interface TaxTrapInlineAlertProps {
  * Dismissible - preference saved to localStorage
  */
 export function TaxTrapInlineAlert({
-  salary,
+  taperThreshold,
   suggestedPension,
   onApplyPension,
-  taxYear = CURRENT_TAX_YEAR,
 }: TaxTrapInlineAlertProps) {
   const [isDismissed, setIsDismissed] = useState(false);
 
@@ -63,17 +47,6 @@ export function TaxTrapInlineAlert({
       }
     }
   }, []);
-
-  // Get tax rates for the specified tax year
-  const effectiveTaxYear = taxYear ?? CURRENT_TAX_YEAR;
-  const taxRates = TAX_RATES[effectiveTaxYear];
-  if (!taxRates) return null;
-  const paReductionThreshold = taxRates.personalAllowanceReductionThreshold; // £100,000
-  const personalAllowance = taxRates.personalAllowance; // £12,570
-
-  // Calculate excess over £100k for contextual messaging
-  const excessOver100k = salary - paReductionThreshold;
-  const allowanceLost = Math.min(excessOver100k / 2, personalAllowance);
 
   const handleApplyPension = () => {
     if (onApplyPension) {
@@ -121,9 +94,9 @@ export function TaxTrapInlineAlert({
         <div className='flex-1'>
           <AlertTitle>Tax Trap Alert</AlertTitle>
           <AlertDescription>
-            You're losing{' '}
-            <span className='font-bold text-destructive'>{formatCurrency(allowanceLost, 0)}</span>{' '}
-            in personal allowance due to the 60% tax trap (£100k-£125k zone).
+            The standard Personal Allowance gradually falls as adjusted net income rises above{' '}
+            {formatCurrency(taperThreshold, 0)}. This can increase your Income Tax. Your PAYE tax
+            code may use a different allowance.
             {onApplyPension && (
               <span className={cn('block', 'mt-1')}>
                 Add {formatCurrency(suggestedPension, 0)} to your pension each year to avoid this
