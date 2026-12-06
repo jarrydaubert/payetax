@@ -46,16 +46,6 @@ const config: Config = {
           'linear-gradient(to right, var(--color-amber-700), var(--color-orange-700))',
         'success-bar': 'linear-gradient(to right, var(--color-green-500), var(--color-green-600))',
 
-        // What-If comparison (4 uses)
-        'whatif-border':
-          'linear-gradient(to bottom right, rgb(168 85 247 / 0.05), rgb(236 72 153 / 0.05))',
-        'whatif-border-dark':
-          'linear-gradient(to bottom right, rgb(192 132 252 / 0.1), rgb(244 114 182 / 0.1))',
-        'whatif-button':
-          'linear-gradient(to right, var(--color-purple-400), var(--color-pink-500))',
-        'whatif-button-hover':
-          'linear-gradient(to right, var(--color-purple-600), var(--color-pink-600))',
-
         // Separators (2 uses - subtle divider lines)
         'separator-horizontal':
           'linear-gradient(to right, transparent, hsl(var(--color-border)), transparent)',

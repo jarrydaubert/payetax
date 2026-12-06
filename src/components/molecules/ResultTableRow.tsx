@@ -2,7 +2,7 @@
 'use client';
 
 import { motion } from 'framer-motion';
-import * as React from 'react';
+import type { ElementType } from 'react';
 import { TableCell, TableRow } from '@/components/ui/table';
 import type { PayPeriod } from '@/constants/taxRates';
 
@@ -16,11 +16,9 @@ import { cn, formatCurrency } from '@/lib/utils';
 
 interface ResultTableRowProps {
   category: string;
-  icon: React.ElementType;
+  icon: ElementType;
   annual: number;
-  whatIfAnnual?: number;
   valuesByPeriod?: Partial<Record<PayPeriod, number>>;
-  whatIfValuesByPeriod?: Partial<Record<PayPeriod, number>>;
   percentage: string;
   color: string;
   isHighlight?: boolean;
@@ -40,9 +38,7 @@ export function ResultTableRow({
   category,
   icon: Icon,
   annual,
-  whatIfAnnual,
   valuesByPeriod,
-  whatIfValuesByPeriod,
   percentage,
   color,
   isHighlight = false,
@@ -51,7 +47,6 @@ export function ResultTableRow({
   periodOptions,
 }: ResultTableRowProps) {
   const shouldReduceMotion = useMotionPreference();
-  const hasWhatIf = whatIfAnnual !== undefined;
 
   // Use static TableRow if motion is reduced, otherwise use animated version
   const RowComponent = shouldReduceMotion ? TableRow : MotionTableRow;
@@ -95,39 +90,6 @@ export function ResultTableRow({
         const periodKey = PERIOD_LABEL_TO_PAY_PERIOD[period];
         const currentValue =
           (periodKey ? valuesByPeriod?.[periodKey] : undefined) ?? annual / divisor;
-        const whatIfValue =
-          (periodKey ? whatIfValuesByPeriod?.[periodKey] : undefined) ??
-          (whatIfAnnual !== undefined ? whatIfAnnual / divisor : undefined);
-
-        if (hasWhatIf && whatIfValue !== undefined) {
-          // Render Current and What If columns with min-width to prevent overlap
-          return (
-            <React.Fragment key={period}>
-              <TableCell
-                className={cn(
-                  'min-w-[8.5rem] bg-primary/10 px-2 py-2.5 text-right font-mono whitespace-nowrap tabular-nums',
-                  'text-[0.8125rem] xl:text-sm',
-                  color,
-                  isHighlight && 'font-bold',
-                )}
-              >
-                {formatCurrency(currentValue)}
-              </TableCell>
-              <TableCell
-                className={cn(
-                  'min-w-[8.5rem] bg-success/10 px-2 py-2.5 text-right font-mono whitespace-nowrap tabular-nums',
-                  'text-[0.8125rem] xl:text-sm',
-                  color,
-                  isHighlight && 'font-bold',
-                )}
-              >
-                {formatCurrency(whatIfValue)}
-              </TableCell>
-            </React.Fragment>
-          );
-        }
-
-        // Render single column (normal view) with min-width
         return (
           <TableCell
             key={period}

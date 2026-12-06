@@ -21,16 +21,14 @@ const payslipInput: TaxCalculationInput = {
 };
 
 describe('calculatorResultsPresenter', () => {
-  it('uses the calculated loan plans and rounded allowances for both scenarios', () => {
+  it('uses the calculated loan plans and rounded allowances', () => {
     const results = calculateTax({
       ...payslipInput,
       studentLoanPlans: ['plan2'],
       allowancesDeductions: 100,
     });
-    const whatIfResults = calculateTax({ ...payslipInput, allowancesDeductions: 200 });
     const rows = buildResultsTableRows({
       results,
-      whatIfResults,
       allowancesDeductions: 999,
       previousYearLabel: '2025',
     });
@@ -41,8 +39,6 @@ describe('calculatorResultsPresenter', () => {
     expect(rows.find((row) => row.kind === 'nonTaxableAllowance')).toMatchObject({
       annual: 99.96,
       valuesByPeriod: { monthly: 8.33 },
-      whatIfAnnual: 200.04,
-      whatIfValuesByPeriod: { monthly: 16.67 },
     });
   });
 

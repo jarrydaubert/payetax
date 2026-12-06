@@ -59,7 +59,6 @@ describe('CalculatorStore', () => {
       expect(state.input.isScottish).toBe(false);
       expect(state.results).toBeNull();
       expect(state.previousYearResults).toBeNull();
-      expect(state.whatIfResults).toBeNull();
     });
   });
 
@@ -148,7 +147,6 @@ describe('CalculatorStore', () => {
       expect(resetState.input).toEqual(initialState.input);
       expect(resetState.results).toBe(null);
       expect(resetState.previousYearResults).toBe(null);
-      expect(resetState.whatIfResults).toBe(null);
     });
 
     it('should clear all calculated results on reset', () => {
@@ -170,23 +168,6 @@ describe('CalculatorStore', () => {
       state = useCalculatorStore.getState();
       expect(state.results).toBeNull();
       expect(state.previousYearResults).toBeNull();
-      expect(state.whatIfResults).toBeNull();
-    });
-
-    it('should reset What If scenario state', () => {
-      const { toggleWhatIf, setWhatIfValue, reset } = useCalculatorStore.getState();
-
-      // Enable What If and set custom value
-      toggleWhatIf();
-      setWhatIfValue(15);
-
-      // Reset
-      reset();
-
-      const state = useCalculatorStore.getState();
-      expect(state.whatIf.enabled).toBe(false);
-      expect(state.whatIf.value).toBe(10); // Default value
-      expect(state.whatIfResults).toBeNull();
     });
   });
 });

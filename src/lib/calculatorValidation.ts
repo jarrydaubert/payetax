@@ -9,6 +9,4 @@ export {
   ComparisonValueSchema,
   NICategorySchema,
   PensionContributionTypeSchema,
-  WhatIfTypeSchema,
-  WhatIfValueSchema,
 } from './validation';

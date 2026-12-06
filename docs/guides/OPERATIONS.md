@@ -71,10 +71,9 @@ not prove ingestion or production symbolication.
 Calculator correctness anomalies remain warnings and use
 `['calculator-anomaly', stage, stableSortedCodes]`, with sorted, deduplicated allowlisted
 technical codes only. PAYE and Director exception capture helpers use Sentry's default
-type/stack grouping and attach their fixed stage as diagnostic context. Only primary PAYE
-exceptions currently use the PAYE helper; previous-year and what-if throws keep their existing
-caller/global-handler paths without added stage context. Fingerprint changes affect new events
-only: they do not migrate old groups, resolutions or native Linear links. Existing linked
+type/stack grouping and attach their fixed stage as diagnostic context. The PAYE helper captures
+both primary and previous-year exceptions with the corresponding stage. Fingerprint changes
+affect new events only: they do not migrate old groups, resolutions or native Linear links. Existing linked
 tickets must not be recreated. Warning anomalies do not match the recorded first-seen/level >= error rule;
 new error-level PAYE and Director groups can match it and create one-time Linear tickets.
 Before rollout, JGF-5 owns the explicit decision on whether anomaly warnings should

@@ -43,7 +43,7 @@ jest.mock('@/lib/tax', () => ({
 }));
 
 const mockCalculateTax = calculateTax as jest.MockedFunction<typeof calculateTax>;
-const stages = ['primary', 'previous_year', 'what_if'] as const;
+const stages = ['primary', 'previous_year'] as const;
 const canaries = /73123\.47|financial-canary|FIELD_CANARY|MESSAGE_CANARY|HASH_CANARY/;
 
 function events(): SentryNextjs.ErrorEvent[] {
@@ -150,7 +150,7 @@ describe('calculator grouping through real browser SDK envelopes', () => {
     ];
     captureCalculatorAnomaly({ stage: 'primary' }, [...codes, ...codes, ...unsupported]);
     captureCalculatorAnomaly({ stage: 'primary' }, codes.toReversed());
-    expect(captureCalculatorAnomaly({ stage: 'what_if' }, unsupported)).toBeUndefined();
+    expect(captureCalculatorAnomaly({ stage: 'previous_year' }, unsupported)).toBeUndefined();
     expect(captureCalculatorAnomaly({ stage: 'previous_year' }, [])).toBeUndefined();
     expect(captureCalculatorAnomaly({ stage: '73123.47' } as never, codes)).toBeUndefined();
     await Sentry.flush(1000);
@@ -165,7 +165,7 @@ describe('calculator grouping through real browser SDK envelopes', () => {
     }
   });
 
-  it('routes actual primary, previous-year and what-if anomalies to warning groups without changing results', async () => {
+  it('routes primary and previous-year anomalies to warning groups without changing results', async () => {
     const result = {
       grossSalary: { annually: 73123.47 },
       netPay: { annually: -1 },
@@ -178,14 +178,12 @@ describe('calculator grouping through real browser SDK envelopes', () => {
     store.getState().setSalary(73123.47);
     store.getState().setTaxYear('2026-2027');
     store.getState().calculate();
-    store.getState().calculateWhatIf();
     await Sentry.flush(1000);
 
-    expect(mockCalculateTax).toHaveBeenCalledTimes(3);
+    expect(mockCalculateTax).toHaveBeenCalledTimes(2);
     expect(store.getState().results).toBe(result);
     expect(store.getState().previousYearResults).toBe(result);
-    expect(store.getState().whatIfResults).toBe(result);
-    expect(events()).toHaveLength(3);
+    expect(events()).toHaveLength(2);
     expect(events().map((event) => event.fingerprint)).toEqual(
       stages.map((stage) => [
         'calculator-anomaly',
@@ -193,6 +191,6 @@ describe('calculator grouping through real browser SDK envelopes', () => {
         'invalid_effective_rate,negative_component,negative_net_pay,non_finite_value',
       ]),
     );
-    expect(events().map((event) => event.level)).toEqual(['warning', 'warning', 'warning']);
+    expect(events().map((event) => event.level)).toEqual(['warning', 'warning']);
   });
 });

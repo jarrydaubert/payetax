@@ -78,7 +78,6 @@ describe('Submitted pay period presentation (mounted)', () => {
     expect(selector()).toHaveTextContent('Hourly');
     expect(useCalculatorStore.getState().results).toBe(snapshot.results);
     expect(useCalculatorStore.getState().previousYearResults).toBe(snapshot.previousYearResults);
-    expect(useCalculatorStore.getState().whatIfResults).toBe(snapshot.whatIfResults);
     expect(useCalculatorStore.getState().inputRevision).toBe(snapshot.inputRevision);
     expect(useCalculatorStore.getState().input).toBe(snapshot.input);
 

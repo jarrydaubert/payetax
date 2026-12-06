@@ -261,7 +261,6 @@ Use this layer when the question is "does this component or state transition beh
 Examples:
 
 - Calculator input and result components.
-- Results-table comparison paths retained below the removed homepage What If UI.
 - Director Guide dashboard and input panels.
 - Zustand calculator and Director Guide stores.
 - Analytics event calls from UI actions.

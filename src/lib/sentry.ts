@@ -58,7 +58,7 @@ export type ErrorSeverity = 'fatal' | 'error' | 'warning' | 'info' | 'debug';
  * Custom context types for different error scenarios
  */
 export interface CalculatorErrorContext {
-  stage: 'primary' | 'previous_year' | 'what_if';
+  stage: 'primary' | 'previous_year';
 }
 
 const CALCULATION_ANOMALY_CODES = [
@@ -74,7 +74,7 @@ export function captureCalculatorAnomaly(
   context: CalculatorErrorContext,
   codes: readonly unknown[],
 ): string | undefined {
-  if (!['primary', 'previous_year', 'what_if'].includes(context.stage)) return undefined;
+  if (!['primary', 'previous_year'].includes(context.stage)) return undefined;
   const stableSortedCodes = [
     ...new Set(
       codes.filter((code): code is CalculationAnomalyCode =>

@@ -97,11 +97,6 @@ export const NICategorySchema = z.enum(['A', 'B', 'C', 'H', 'J', 'M', 'Z']);
 export const PensionContributionTypeSchema = z.enum(['percentage', 'amount']);
 
 /**
- * What-If scenario type validation schema
- */
-export const WhatIfTypeSchema = z.enum(['percentage', 'amount', 'total']);
-
-/**
  * ============================================================================
  * BLOG & CONTENT VALIDATION
  * ============================================================================
@@ -371,84 +366,12 @@ export const SalarySanitizationSchema = z
 
 /**
  * ============================================================================
- * CALCULATOR INPUT VALIDATION (What If & Comparison)
+ * SALARY COMPARISON INPUT VALIDATION
  * ============================================================================
  *
  * Schemas for calculator UI input validation.
  * Moved from inline component definitions (PAYTAX-127).
  */
-
-/**
- * What If Scenario Value Schema
- *
- * Validates What If scenario inputs with type-specific rules:
- * - percentage: -100% to 1000% (allows decreases and large increases)
- * - amount: -£10M to £10M (allows salary reductions)
- * - total: £0 to £10M (new total salary must be non-negative)
- *
- * Uses Zod 4.x .superRefine() for powerful type-specific validation.
- *
- * @example
- * ```typescript
- * // Valid percentage change
- * WhatIfValueSchema.safeParse({ type: 'percentage', value: 10 }); // +10%
- *
- * // Valid amount change
- * WhatIfValueSchema.safeParse({ type: 'amount', value: -5000 }); // -£5k
- *
- * // Valid new total
- * WhatIfValueSchema.safeParse({ type: 'total', value: 55000 }); // £55k
- * ```
- */
-export const WhatIfValueSchema = z
-  .object({
-    type: z.enum(['percentage', 'amount', 'total']),
-    value: z.number().finite('Value must be a valid number'),
-  })
-  .superRefine((data, ctx) => {
-    // Type-specific validation using Zod 4.x superRefine
-    if (data.type === 'percentage') {
-      if (data.value < -100 || data.value > 1000) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          message: 'Percentage must be between -100% and 1000%',
-          path: ['value'],
-        });
-      }
-    } else if (data.type === 'amount') {
-      if (data.value < -10000000 || data.value > 10000000) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          message: 'Amount must be between -£10M and £10M',
-          path: ['value'],
-        });
-      }
-    } else if (data.type === 'total') {
-      if (data.value < 0) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.too_small,
-          minimum: 0,
-          type: 'number',
-          inclusive: true,
-          origin: 'number',
-          message: 'Total salary cannot be negative',
-          path: ['value'],
-        });
-      } else if (data.value > 10000000) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.too_big,
-          maximum: 10000000,
-          type: 'number',
-          inclusive: true,
-          origin: 'number',
-          message: 'Total salary cannot exceed £10M',
-          path: ['value'],
-        });
-      }
-    }
-  });
-
-export type WhatIfValue = z.infer<typeof WhatIfValueSchema>;
 
 /**
  * Salary Comparison Value Schema
@@ -498,16 +421,6 @@ export const ComparisonValueSchema = z.discriminatedUnion('mode', [
 ]);
 
 export type ComparisonValue = z.infer<typeof ComparisonValueSchema>;
-
-/**
- * Helper function to validate What If scenario inputs
- * @param type - The type of What If scenario
- * @param value - The value to validate
- * @returns Validation result with success flag and data/error
- */
-export function validateWhatIfValue(type: 'percentage' | 'amount' | 'total', value: number) {
-  return WhatIfValueSchema.safeParse({ type, value });
-}
 
 /**
  * Helper function to validate salary comparison inputs

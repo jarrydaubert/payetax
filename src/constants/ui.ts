@@ -38,8 +38,6 @@ export const BREAKPOINTS = {
 export const TIMERS = {
   /** Delay before scrolling to results after calculation (allows loading state + render) */
   CALC_SCROLL: 600,
-  /** Delay before scrolling to results after what-if calculation */
-  WHAT_IF_SCROLL: 100,
   /** Toast notification duration for success messages */
   TOAST_SUCCESS: 3000,
   /** Toast notification duration for error messages */
