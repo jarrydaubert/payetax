@@ -170,7 +170,6 @@ Use this format, not blanket checkmarks:
 - `src/app/tools/director-guide/page.tsx`
 - `src/store/directorGuideStore.ts`
 - `src/lib/tax/strategyComparison.ts`
-- `src/lib/tax/directorCalculator.ts`
 - `src/app/api/send-director-results/route.ts`
 
 ### `emails`

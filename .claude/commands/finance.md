@@ -11,7 +11,7 @@ Read `AGENTS.md` first. Keep this review read-only unless implementation is expl
 
 - Identify the shipped calculator or content being reviewed and its supported tax years. Do not assume a fixed current year or that future announcements are enacted policy.
 - Record region, tax code, cumulative or non-cumulative basis, pay period, NI category, student-loan plan, pension method and other material assumptions.
-- Check `src/constants/taxRates.ts` and the selected policy in `src/lib/tax/taxPolicy.ts`; follow the actual call path from `src/lib/taxCalculator.ts` or `src/lib/tax/directorCalculator.ts`.
+- Check `src/constants/taxRates.ts` and the selected policy in `src/lib/tax/taxPolicy.ts`; follow the actual call path from `src/lib/taxCalculator.ts` for PAYE or `src/store/directorGuideStore.ts` for Director Intelligence.
 
 ## Independent Evidence
 

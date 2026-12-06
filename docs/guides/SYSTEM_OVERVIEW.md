@@ -142,9 +142,9 @@ These are regression obligations, not a second backlog:
 - Pension suggestions add to the existing annual contribution, convert back to the selected pay
   period and round up to a penny without adding a penny to exact values. Applying changes input
   only and requires Calculate. Preserve parser and exact-penny regressions.
-- Preserve five desktop summary cards, forward/reverse focus clear of the fixed header, deliberate
-  What-if scrolling and readable seven-column normal tables when enabled. Yearly, Monthly,
-  Weekly, Daily and Hourly are selected by default; Fortnightly and 4-Weekly remain available.
+- Preserve five desktop summary cards, forward/reverse focus clear of the fixed header, and
+  readable seven-column normal tables when enabled. Yearly, Monthly, Weekly, Daily and Hourly
+  are selected by default; Fortnightly and 4-Weekly remain available.
   Resizing preserves selections and the calculation.
 - Mobile results open in the submitted period; annual input opens Monthly with annual context.
   Period switches do not recalculate. Keep the Marginal Rate Estimate's visible rounded

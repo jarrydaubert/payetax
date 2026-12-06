@@ -10,8 +10,6 @@
  *
  * Note: Displays exactly 4 small cards (lg:row-span-4 is tied to this constraint).
  * If changing the count, update row-span accordingly.
- *
- * @see docs/planning/BLOG_PAGE_BUILD.md
  */
 
 import { ArticleCardLarge, ArticleCardSmall } from '@/components/molecules/ArticleCard';

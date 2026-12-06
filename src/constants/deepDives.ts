@@ -4,8 +4,6 @@
  *
  * Curated list of high-quality article slugs to use when there aren't enough
  * posts with `deepDive: true` in frontmatter.
- *
- * @see docs/planning/BLOG_PAGE_BUILD.md
  */
 
 /**

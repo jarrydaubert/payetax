@@ -1,11 +1,7 @@
 // src/constants/blogCategories.ts
 /**
- * Blog Category Taxonomy - Single Source of Truth
- *
- * Defines all blog categories with their display properties and colors.
- * Used by the blog redesign for consistent category styling.
- *
- * @see docs/planning/BLOG_PAGE_BUILD.md
+ * Blog category display metadata and the page size passed by the blog routes.
+ * Query taxonomy and the default page size live in src/config/blog.config.ts.
  */
 
 /**
