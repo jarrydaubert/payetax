@@ -51,6 +51,25 @@ export interface FixtureExpected {
   taxBandRates?: number[];
 }
 
+// Add a matching assertion in taxCalculator.verification.test.ts for each new key.
+const EXPECTED_FIELDS = {
+  taxFreeAmount: true,
+  taxableIncomeAnnual: true,
+  incomeTaxAnnual: true,
+  incomeTaxMonthly: true,
+  nationalInsuranceAnnual: true,
+  nationalInsuranceMonthly: true,
+  studentLoanAnnual: true,
+  studentLoanMonthly: true,
+  pensionMethod: true,
+  pensionShortfall: true,
+  pensionContributionAnnual: true,
+  pensionContributionMonthly: true,
+  netPayAnnual: true,
+  netPayMonthly: true,
+  taxBandRates: true,
+} satisfies Record<keyof FixtureExpected, true>;
+
 /** Named invariant assertions the runner knows how to check. */
 export type FixtureInvariant =
   | 'employee-ni-is-zero'
@@ -140,10 +159,21 @@ function assertSuiteShape(fileName: string, raw: unknown): VerificationSuite {
     if (typeof scenario.input?.salary !== 'number' || typeof scenario.input?.taxCode !== 'string') {
       fail(`scenario "${scenario.id}" has incomplete calculator input`);
     }
-    if (!(scenario.expected || scenario.invariants?.length || scenario.decoder)) {
+    const { expected } = scenario;
+    if (
+      expected !== undefined &&
+      (expected === null || typeof expected !== 'object' || Array.isArray(expected))
+    ) {
+      fail(`scenario "${scenario.id}" expected must be an object`);
+    }
+    const expectedEntries = Object.entries(expected ?? {});
+    if (expectedEntries.length === 0 && !scenario.invariants?.length && !scenario.decoder) {
       fail(`scenario "${scenario.id}" asserts nothing`);
     }
-    for (const [field, value] of Object.entries(scenario.expected ?? {})) {
+    for (const [field, value] of expectedEntries) {
+      if (!Object.hasOwn(EXPECTED_FIELDS, field)) {
+        fail(`scenario "${scenario.id}" expected.${field} is an unknown field`);
+      }
       if (field === 'pensionMethod' || field === 'pensionShortfall') continue;
       const valid =
         field === 'taxBandRates'

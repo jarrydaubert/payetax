@@ -161,7 +161,46 @@ describe('PAYE verification numerical controls', () => {
       `uk-40k-1257L ${field}: expected a finite number`,
     );
   });
+});
 
+function withFixtureControl(
+  scenarioPatch: Record<string, unknown>,
+  check: (directory: string) => void,
+  suitePatch: Record<string, unknown> = {},
+): void {
+  const directory = mkdtempSync(join(tmpdir(), 'payetax-paye-fixture-'));
+  const file = join(directory, 'control.json');
+  const fixture = {
+    suite: 'Fixture loader control',
+    source: {
+      authority: 'Control',
+      urls: ['control'],
+      taxYear: '2026-2027',
+      verifiedOn: '2026-11-26',
+    },
+    tolerancePence: 0,
+    scenarios: [
+      {
+        id: 'fixture-control',
+        description: 'exercise the fixture loader',
+        input: { salary: 1000, taxCode: 'BR' },
+        expected: { incomeTaxAnnual: 200 },
+        ...scenarioPatch,
+      },
+    ],
+    ...suitePatch,
+  };
+
+  writeFileSync(file, JSON.stringify(fixture).replaceAll('"overflow"', '1e309'), 'utf8');
+  try {
+    check(directory);
+  } finally {
+    unlinkSync(file);
+    rmdirSync(directory);
+  }
+}
+
+describe('PAYE verification fixture loading', () => {
   it.each([
     ['overflow tolerance', 'tolerancePence', { tolerancePence: 'overflow' }, {}],
     ['negative tolerance', 'tolerancePence', { tolerancePence: -1 }, {}],
@@ -189,40 +228,70 @@ describe('PAYE verification numerical controls', () => {
       {},
       { decoder: { isValid: true, amount: 'overflow', meaningIncludes: 'allowance' } },
     ],
-  ] as const)('rejects %s during fixture loading', (_case, field, suitePatch, scenarioPatch) => {
-    const directory = mkdtempSync(join(tmpdir(), 'payetax-paye-fixture-'));
-    const file = join(directory, 'control.json');
-    const fixture = {
-      suite: 'Numeric control',
-      source: {
-        authority: 'Control',
-        urls: ['control'],
-        taxYear: '2026-2027',
-        verifiedOn: '2026-11-26',
+    [
+      'misspelled expectation beside a valid field',
+      'expected.incomeTaxAnnua1 is an unknown field',
+      {},
+      { expected: { incomeTaxAnnual: 200, incomeTaxAnnua1: 201 } },
+    ],
+    [
+      'an inherited property name as an expectation',
+      'expected.constructor is an unknown field',
+      {},
+      { expected: { constructor: 1 } },
+    ],
+    [
+      'an unknown key with an overflowing value',
+      'expected.incomeTaxAnnua1 is an unknown field',
+      {},
+      { expected: { incomeTaxAnnua1: 'overflow' } },
+    ],
+    ['an empty object without another assertion', 'asserts nothing', {}, { expected: {} }],
+  ] as const)('rejects %s', (_case, field, suitePatch, scenarioPatch) => {
+    withFixtureControl(
+      scenarioPatch,
+      (directory) => {
+        const diagnostic =
+          field === 'tolerancePence' ? '"tolerancePence"' : `scenario "fixture-control" ${field}`;
+        expect(() => loadVerificationSuites(directory)).toThrow(
+          `Invalid verification fixture control.json: ${diagnostic}`,
+        );
       },
-      tolerancePence: 0,
-      scenarios: [
-        {
-          id: 'negative-control',
-          description: 'intentionally invalid expectation',
-          input: { salary: 1000, taxCode: 'BR' },
-          expected: { incomeTaxAnnual: 200 },
-          ...scenarioPatch,
-        },
-      ],
-      ...suitePatch,
-    };
-    writeFileSync(file, JSON.stringify(fixture).replaceAll('"overflow"', '1e309'), 'utf8');
-    try {
-      const diagnostic =
-        field === 'tolerancePence' ? '"tolerancePence"' : `scenario "negative-control" ${field}`;
+      suitePatch,
+    );
+  });
+
+  it.each([
+    ['array', []],
+    ['number', 1],
+    ['string', 'invalid'],
+    ['null', null],
+  ] as const)('rejects an expected %s even with an invariant', (_case, expected) => {
+    withFixtureControl({ expected, invariants: ['employee-ni-is-zero'] }, (directory) => {
       expect(() => loadVerificationSuites(directory)).toThrow(
-        `Invalid verification fixture control.json: ${diagnostic}`,
+        'Invalid verification fixture control.json: scenario "fixture-control" expected must be an object',
       );
-    } finally {
-      unlinkSync(file);
-      rmdirSync(directory);
-    }
+    });
+  });
+
+  it.each([
+    ['a single expected value of zero', { expected: { studentLoanAnnual: 0 } }],
+    ['only an invariant', { expected: undefined, invariants: ['employee-ni-is-zero'] }],
+    [
+      'only a decoder expectation',
+      {
+        expected: undefined,
+        decoder: { isValid: true, amount: null, meaningIncludes: 'basic rate' },
+      },
+    ],
+    [
+      'an empty expected object with an invariant',
+      { expected: {}, invariants: ['employee-ni-is-zero'] },
+    ],
+  ] as const)('loads a scenario with %s', (_case, scenarioPatch) => {
+    withFixtureControl(scenarioPatch, (directory) => {
+      expect(loadVerificationSuites(directory).flatMap((suite) => suite.scenarios)).toHaveLength(1);
+    });
   });
 });
 
