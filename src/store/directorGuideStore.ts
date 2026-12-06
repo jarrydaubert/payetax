@@ -2,7 +2,7 @@
 /**
  * Director Intelligence - Zustand State Management Store
  *
- * Manages form state for the Director Calculator with Education Panel.
+ * Manages form state for the Director Calculator.
  * Full pro calculator: student loans, pension, BIK, EA, strategy comparison.
  *
  * @module store/directorGuideStore

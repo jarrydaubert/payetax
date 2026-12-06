@@ -1,11 +1,5 @@
 // src/app/fonts.google.ts
-/**
- * Google font configuration (next/font).
- *
- * Legacy reference module.
- * Active font gating now lives in `src/app/fonts.ts` so behavior is consistent
- * across webpack and Turbopack builds.
- */
+/** Google fonts selected by the @/app/fonts alias in next.config.ts. */
 
 import { IBM_Plex_Mono, Newsreader, Public_Sans } from 'next/font/google';
 import type { FontLike } from './fonts';

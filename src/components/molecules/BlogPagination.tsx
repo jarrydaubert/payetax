@@ -9,8 +9,6 @@
  * - Always shows first and last page
  * - Shows up to 3 pages around current
  * - Total max: 5 numeric pages + 2 ellipses = 7 items
- *
- * @see docs/planning/BLOG_PAGE_BUILD.md
  */
 
 import type { Route } from 'next';

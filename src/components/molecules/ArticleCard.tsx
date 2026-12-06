@@ -5,8 +5,6 @@
  * - ArticleCardLarge: Featured card with large image (16:10 aspect ratio)
  * - ArticleCardSmall: Compact card with square thumbnail
  * - ArticleCardDeepDive: 3-column grid cards
- *
- * @see docs/planning/BLOG_PAGE_BUILD.md
  */
 
 import Image from 'next/image';

@@ -7,8 +7,6 @@
  *
  * Note: Next.js Image only auto-generates blurDataURL for statically imported images.
  * For dynamic URLs, we must provide our own blur placeholder.
- *
- * @see docs/planning/BLOG_PAGE_BUILD.md
  */
 
 import { BLOG_CATEGORIES, type CategoryKey } from '@/constants/blogCategories';

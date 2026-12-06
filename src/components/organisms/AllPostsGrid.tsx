@@ -4,8 +4,6 @@
  *
  * Displays paginated blog posts in a grid layout.
  * Uses server-side pagination for SEO-friendly URLs.
- *
- * @see docs/planning/BLOG_PAGE_BUILD.md
  */
 
 import Image from 'next/image';

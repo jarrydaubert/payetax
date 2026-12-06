@@ -4,8 +4,6 @@
  *
  * Numbered list of curated articles rendered once in the DOM so crawlers and
  * assistive tech do not receive duplicate responsive copies.
- *
- * @see docs/planning/BLOG_PAGE_BUILD.md
  */
 
 import Link from 'next/link';

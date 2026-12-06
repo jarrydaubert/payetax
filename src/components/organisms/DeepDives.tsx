@@ -4,8 +4,6 @@
  *
  * 3-column grid of in-depth articles.
  * Displays posts with deepDive: true or falls back to curated slugs.
- *
- * @see docs/planning/BLOG_PAGE_BUILD.md
  */
 
 import { ArticleCardDeepDive } from '@/components/molecules/ArticleCard';

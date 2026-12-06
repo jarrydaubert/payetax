@@ -2,13 +2,6 @@
 
 Purpose: canonical business/spec reference for the Director Intelligence experience.
 
-The output and behaviour requirements below remain the product contract, not a claim that
-every path already satisfies them. In particular, monthly draw currently uses the baseline
-optimal mix rather than the active what-if scenario, and `calculateSafeMonthlyDraw()` returns
-the requested minimum when its cash ceiling is zero. Do not present that as proven affordability.
-[JGF-37](https://linear.app/jgf-projects/issue/JGF-37) owns the correction and acceptance criteria;
-these limitations do not relax the required cash, tax, buffer or active-scenario constraints.
-
 Route: `/tools/director-guide`
 
 Tax logic sources:
@@ -34,7 +27,7 @@ Primary audiences:
 
 In scope:
 - single-director limited company scenarios
-- strategy comparison plus education panel
+- strategy comparison and contextual guidance
 - contextual warnings for common director edge cases
 - annual mode and monthly variable-income mode
 - key dates and `.ics` calendar export
@@ -74,17 +67,15 @@ Monthly mode adds:
 ## Core Outputs
 
 - Strategy comparison: all salary, balanced mix, all dividends, your setup
-- Unified baseline/what-if output path (required; see the implementation limitation above)
 - Net take-home summary and effective rate
 - Company and personal tax pots
 - Key dates and warnings
-- Education panel content
 - Safe monthly draw and buffer status in monthly mode
 
 ## Key Rules
 
 - All rates and thresholds come from `src/constants/taxRates.ts`.
-- Dashboard and calculator panels must consume one active-scenario path so baseline and what-if views stay aligned.
+- Use one active-scenario path across calculator results so baseline and what-if views stay aligned.
 - Corporation tax thresholds adjust when associated company count is greater than 1.
 - VAT status is education-only and does not change calculations.
 - Employment Allowance is user-declared, not inferred.
@@ -99,7 +90,7 @@ Purpose:
 Model:
 - project annual revenue/expenses from monthly inputs and months remaining in the tax year
 - run the existing annual strategy engine on the projected figures
-- calculate safe monthly draw using both tax-aware and cash-aware constraints (required; see JGF-37 above)
+- calculate safe monthly draw using tax, cash and buffer constraints
 
 Warnings:
 - buffer shortfall
@@ -110,7 +101,7 @@ Warnings:
 ## Must-Have Behavior
 
 - Dual what-if controls stay available and outputs stay consistent across cards and tables.
-- Quick Start reveals only the minimum required inputs first, with advanced detail available below.
+- Show the minimum required inputs first, with advanced detail available below.
 - Company cost includes estimated Class 1A NI on benefits in kind.
 - **Compare my current pay** is available directly before Calculate and from the annual comparison in either mode. The comparison row appears after a full-year salary or dividend total has been submitted.
 - Use **Apply to comparison** to accept the full-year figures into the form, then **Calculate** to submit them. **Discard changes** restores the previously applied values. **Clear comparison** removes the full-year figures. Enter amounts already paid separately.
