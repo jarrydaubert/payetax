@@ -197,28 +197,77 @@ test.describe('Essential SEO Tests', () => {
       console.log(`✅ Navigated back to calculator: ${currentURL}`);
     });
 
-    test('should display blog posts if available', async ({ page }) => {
-      // biome-ignore lint/suspicious/noConsole: Test debugging output
-      console.log('🔍 Checking for blog posts...');
+    test('publishes the tax-code guide at its established URL with the correct advice', async ({
+      page,
+    }) => {
+      await expect(page.getByRole('article').first()).toBeVisible();
+      await page.goto('/blog/category/tax-basics');
+      const guidePath = '/blog/understanding-uk-tax-codes';
+      const guideLink = page.getByRole('main').getByRole('link', {
+        name: /UK Tax Codes Explained.*1257L.*K500.*BR/i,
+      });
+      await expect(guideLink).toHaveAttribute('href', guidePath);
+      await guideLink.click();
 
-      // Check if blog posts exist
-      const blogPosts = page.locator('article');
-      const postCount = await blogPosts.count();
+      await expect(page).toHaveURL(new RegExp(`${guidePath}$`));
+      const article = page.getByRole('article');
+      await expect(article.getByRole('heading', { level: 1 })).toContainText(
+        'UK Tax Codes Explained',
+      );
+      // HMRC 2026/27 annual allowance and basic rate: (£30,000 − £12,570) × 20%.
+      // https://www.gov.uk/income-tax-rates
+      await expect(article.getByText(/Annual Income Tax:.*£3,486/)).toBeVisible();
+      await expect(
+        article.getByText(/K500.*roughly £5,000 a year.*work out your tax/),
+      ).toBeVisible();
+      await expect(article.getByText(/owe £5,000/i)).toHaveCount(0);
+      await expect(
+        article.getByText(
+          /50% overriding limit.*all tax codes.*at most 50% of each relevant payment as PAYE Income Tax/,
+        ),
+      ).toBeVisible();
+      await expect(
+        article.getByText(
+          /SD0 intermediate \(21%\).*SD1 higher \(42%\).*SD2 advanced \(45%\).*SD3 top \(48%\)/,
+        ),
+      ).toBeVisible();
+      await expect(
+        article.getByText(/PayeTax estimates that job’s PAYE and its 50% limit/),
+      ).toBeVisible();
+      await expect(
+        article.getByText(/Combined take-home.*before any separate Income Tax/),
+      ).toBeVisible();
+      await expect(
+        article.getByText(/Month 1 basis.*no year-to-date payroll figures/),
+      ).toBeVisible();
 
-      // biome-ignore lint/suspicious/noConsole: Test debugging output
-      console.log(`📊 Found ${postCount} blog post(s)`);
-
-      if (postCount > 0) {
-        await expect(blogPosts.first()).toBeVisible();
-        // biome-ignore lint/suspicious/noConsole: Test debugging output
-        console.log('✅ Blog posts are visible');
-        return;
-      }
-
-      // Empty-state is valid and should still render a stable UX affordance.
-      await expect(page.getByText('No articles found.')).toBeVisible();
-      // biome-ignore lint/suspicious/noConsole: Test debugging output
-      console.log('✅ Empty-state message shown when no posts exist');
+      await expect(page).toHaveTitle(/UK Tax Codes Explained.*1257L.*K500.*BR/);
+      await expect(page).not.toHaveTitle(/\b20\d{2}\b/);
+      await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
+        'href',
+        `https://payetax.co.uk${guidePath}`,
+      );
+      await expect(page.locator('meta[name="description"]')).toHaveAttribute('content', /2026\/27/);
+      const structuredData = page.locator('script[type="application/ld+json"]');
+      await expect
+        .poll(async () =>
+          (await structuredData.allTextContents()).map((schema) => JSON.parse(schema)),
+        )
+        .toContainEqual(
+          expect.objectContaining({
+            '@type': 'FAQPage',
+            mainEntity: expect.arrayContaining([
+              expect.objectContaining({
+                name: 'What is the standard tax code for 2026/27?',
+                acceptedAnswer: expect.objectContaining({
+                  text: expect.stringContaining('1257L'),
+                }),
+              }),
+            ]),
+          }),
+        );
+      await expect(article.locator('[id="k-codes-when-you-owe-money"]')).toHaveCount(1);
+      await expect(article.locator('[id="scottish-tax-codes-the-weird-cousin"]')).toHaveCount(1);
     });
   });
 });
