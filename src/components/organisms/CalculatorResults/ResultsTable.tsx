@@ -44,7 +44,6 @@ interface ResultsTableProps {
   allowancesDeductions?: number;
   studentLoans?: string[];
   previousYearResults?: TaxCalculationResults | null;
-  whatIfResults?: TaxCalculationResults | null;
   visiblePeriods?: string[];
   onVisiblePeriodsChange?: (periods: string[]) => void;
   taxYear?: string;
@@ -107,7 +106,6 @@ export function ResultsTable({
   allowancesDeductions = 0,
   studentLoans = [],
   previousYearResults = null,
-  whatIfResults = null,
   visiblePeriods = ['Yearly', 'Monthly', 'Weekly', 'Daily', 'Hourly'],
   onVisiblePeriodsChange,
   taxYear,
@@ -212,14 +210,11 @@ export function ResultsTable({
     allowancesDeductions,
     studentLoans,
     previousYearResults,
-    whatIfResults,
     previousYearLabel: String(previousYearLabel),
     taxCode,
   });
-  const valuesPerPeriod = whatIfResults ? 2 : 1;
   const tableMinWidthRem =
-    TABLE_FIXED_COLUMNS_WIDTH_REM +
-    visiblePeriods.length * valuesPerPeriod * TABLE_PERIOD_COLUMN_WIDTH_REM;
+    TABLE_FIXED_COLUMNS_WIDTH_REM + visiblePeriods.length * TABLE_PERIOD_COLUMN_WIDTH_REM;
 
   return (
     <motion.div
@@ -234,13 +229,6 @@ export function ResultsTable({
         visiblePeriods={visiblePeriods}
         onPeriodToggle={handlePeriodToggle}
       />
-
-      {whatIfResults && (
-        <p className='text-sm text-muted-foreground'>
-          Each period compares Current and What If. Scroll horizontally to see all pairs, or choose
-          fewer periods above. Row labels stay visible while you scroll.
-        </p>
-      )}
 
       {/* Results Table with Scroll Indicators */}
       <div className='relative -mx-4 w-[calc(100%+2rem)] sm:mx-0 sm:w-full'>
@@ -284,25 +272,15 @@ export function ResultsTable({
               <colgroup>
                 <col className='w-[10.5rem] xl:w-[11.5rem]' />
                 <col className='w-12 xl:w-14' />
-                {visiblePeriods.map((period) =>
-                  whatIfResults ? (
-                    <React.Fragment key={period}>
-                      <col className='w-[8.5rem]' />
-                      <col className='w-[8.5rem]' />
-                    </React.Fragment>
-                  ) : (
-                    <col key={period} className='w-[8.5rem]' />
-                  ),
-                )}
+                {visiblePeriods.map((period) => (
+                  <col key={period} className='w-[8.5rem]' />
+                ))}
               </colgroup>
               <caption className='sr-only'>
                 Tax calculation breakdown showing gross pay, deductions, and take-home pay across
                 different time periods
               </caption>
-              <ResultsTableHeader
-                visiblePeriods={visiblePeriods}
-                hasWhatIfResults={!!whatIfResults}
-              />
+              <ResultsTableHeader visiblePeriods={visiblePeriods} />
               <TableBody>
                 {tableRows.map((row) => {
                   const presentation = getRowPresentation(row);
@@ -313,9 +291,7 @@ export function ResultsTable({
                       category={row.category}
                       icon={presentation.icon}
                       annual={row.annual}
-                      whatIfAnnual={row.whatIfAnnual}
                       valuesByPeriod={row.valuesByPeriod}
-                      whatIfValuesByPeriod={row.whatIfValuesByPeriod}
                       percentage={row.percentage}
                       color={presentation.color}
                       isHighlight={row.isHighlight}

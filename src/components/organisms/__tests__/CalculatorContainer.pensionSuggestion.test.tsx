@@ -347,7 +347,6 @@ describe('Tax-trap pension suggestion (mounted real inputs, store and engine)', 
       expect(useCalculatorStore.getState().input.pensionContribution).toBe(storedAmount);
       expect(useCalculatorStore.getState().results?.pensionContribution.annually).toBe(0);
       expect(useCalculatorStore.getState().previousYearResults).not.toBeNull();
-      expect(useCalculatorStore.getState().whatIfResults).toBeNull();
       expect(screen.getByText(/added to your annual pension contribution/)).toHaveTextContent(
         'Calculate again',
       );

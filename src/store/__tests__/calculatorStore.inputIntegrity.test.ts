@@ -6,10 +6,8 @@ describe('MC-03 explicit calculation', () => {
     store.reset();
     store.setSalary(30000);
     store.calculate();
-    store.calculateWhatIf();
     expect(useCalculatorStore.getState().results).not.toBeNull();
     expect(useCalculatorStore.getState().previousYearResults).not.toBeNull();
-    expect(useCalculatorStore.getState().whatIfResults).not.toBeNull();
   });
 
   const edits = {
@@ -64,7 +62,6 @@ describe('MC-03 explicit calculation', () => {
       expect(draft.results).toBe(submitted.results);
       expect(draft.calculatedInput).toBe(submitted.calculatedInput);
       expect(draft.previousYearResults).toBe(submitted.previousYearResults);
-      expect(draft.whatIfResults).toBe(submitted.whatIfResults);
       draft.setInputError('salary', null);
       draft.calculate();
       expect(useCalculatorStore.getState().calculatedInput).toBe(draft.input);
@@ -72,7 +69,7 @@ describe('MC-03 explicit calculation', () => {
     },
   );
 
-  it('publishes the primary, comparison and scenario in one store update', () => {
+  it('publishes the primary and previous-year results in one store update', () => {
     const store = useCalculatorStore.getState();
     store.setInput({ salary: 40000, taxYear: '2025-2026' });
     const updates: number[] = [];
@@ -80,7 +77,6 @@ describe('MC-03 explicit calculation', () => {
       expect(state.calculatedInput?.salary).toBe(40000);
       expect(state.results?.grossSalary.annually).toBe(40000);
       expect(state.previousYearResults?.grossSalary.annually).toBe(40000);
-      expect(state.whatIfResults).toBeNull();
       updates.push(state.results?.grossSalary.annually ?? 0);
     });
     try {
@@ -104,21 +100,9 @@ describe('MC-03 explicit calculation', () => {
     expect(state.input.pensionContribution).toBe(100);
     expect(state.results).toBe(store.results);
     expect(state.previousYearResults).toBe(store.previousYearResults);
-    expect(state.whatIfResults).toBe(store.whatIfResults);
 
     store.setPensionContribution(5);
     expect(store.calculate()).toBeUndefined();
     expect(useCalculatorStore.getState().results?.pensionMethod).toBe('net-pay');
-  });
-
-  it('comparison controls reuse the current primary calculation', () => {
-    const result = useCalculatorStore.getState().results;
-    const store = useCalculatorStore.getState();
-    store.setSalary(70000);
-    store.setWhatIfType('amount');
-    store.setWhatIfValue(5000);
-    store.calculateWhatIf();
-    expect(useCalculatorStore.getState().results).toBe(result);
-    expect(useCalculatorStore.getState().whatIfResults?.grossSalary.annually).toBe(35000);
   });
 });

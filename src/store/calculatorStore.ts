@@ -42,7 +42,6 @@ import {
   BooleanSchema,
   NICategorySchema,
   PensionContributionTypeSchema,
-  WhatIfTypeSchema,
 } from '@/lib/calculatorValidation';
 import {
   addBreadcrumb,
@@ -190,13 +189,6 @@ type CalculatorInput = Omit<TaxCalculationInput, 'incomeSources' | 'allowancesDe
 // Interface for calculation results
 type CalculationResults = TaxCalculationResults | null;
 
-// What If scenario configuration
-interface WhatIfConfig {
-  enabled: boolean;
-  type: 'percentage' | 'amount' | 'total';
-  value: number;
-}
-
 // Calculator store state
 interface CalculatorState {
   // Input values
@@ -219,10 +211,6 @@ interface CalculatorState {
   calculatedInput: CalculatorInput | null;
   marginalTaxRate: number | null;
   previousYearResults: CalculationResults;
-
-  // What If scenario
-  whatIf: WhatIfConfig;
-  whatIfResults: CalculationResults;
 
   // Input actions
   setSalary: (salary: number) => void;
@@ -255,13 +243,6 @@ interface CalculatorState {
   // Calculation actions
   calculate: (options?: { reuseCurrent?: boolean }) => string | undefined;
   reset: () => void;
-
-  // What If actions
-  toggleWhatIf: () => void;
-  setWhatIfType: (type: 'percentage' | 'amount' | 'total') => void;
-  setWhatIfValue: (value: number) => void;
-  calculateWhatIf: () => void;
-  clearWhatIf: () => void;
 }
 
 // Get current tax year from the wall clock, then resolve it through the
@@ -408,7 +389,7 @@ export const collectCalculationAnomalies = (
 
 const reportCalculationAnomalies = (
   results: TaxCalculationResults,
-  source: 'primary' | 'previous_year' | 'what_if',
+  source: 'primary' | 'previous_year',
 ): void => {
   const anomalies = collectCalculationAnomalies(results);
   if (anomalies.length === 0) return;
@@ -531,14 +512,6 @@ export const useCalculatorStore = create<CalculatorState>()(
     calculatedInput: null,
     marginalTaxRate: null,
     previousYearResults: null,
-
-    // What If state
-    whatIf: {
-      enabled: false,
-      type: 'percentage',
-      value: 10,
-    },
-    whatIfResults: null,
 
     // Input actions
     setSalary: (salary) => {
@@ -1069,7 +1042,6 @@ export const useCalculatorStore = create<CalculatorState>()(
           calculatedInput: input,
           marginalTaxRate,
           previousYearResults,
-          whatIfResults: null,
         });
         reportCalculationAnomalies(results, 'primary');
         if (previousYearResults) reportCalculationAnomalies(previousYearResults, 'previous_year');
@@ -1115,121 +1087,6 @@ export const useCalculatorStore = create<CalculatorState>()(
         inputRevision: get().inputRevision + 1,
         results: null,
         previousYearResults: null,
-        whatIf: {
-          enabled: false,
-          type: 'percentage',
-          value: 10,
-        },
-        whatIfResults: null,
-      });
-    },
-
-    // What If actions
-    toggleWhatIf: () => {
-      const { whatIf, calculateWhatIf } = get();
-      const newEnabled = !whatIf.enabled;
-
-      set({
-        whatIf: { ...whatIf, enabled: newEnabled },
-      });
-
-      // Calculate What If scenario if enabling
-      if (newEnabled) {
-        calculateWhatIf();
-      } else {
-        set({ whatIfResults: null });
-      }
-    },
-
-    setWhatIfType: (type) => {
-      // Validate what-if type using extracted schema
-      const validated = WhatIfTypeSchema.safeParse(type);
-
-      if (!validated.success) {
-        logCalculatorWarning(
-          '[Calculator] Invalid what-if type:',
-          validated.error.issues[0]?.message ?? 'Validation failed',
-        );
-        return;
-      }
-
-      set((state) => ({
-        whatIf: { ...state.whatIf, type: validated.data },
-      }));
-      // Don't auto-calculate - let user click Compare button
-    },
-
-    setWhatIfValue: (value) => {
-      // Validate what-if value
-      const validated = z.number().finite('What-if value must be a valid number').safeParse(value);
-
-      if (!validated.success) {
-        logCalculatorWarning(
-          '[Calculator] Invalid what-if value:',
-          validated.error.issues[0]?.message ?? 'Validation failed',
-        );
-        return;
-      }
-
-      set((state) => ({
-        whatIf: { ...state.whatIf, value: validated.data },
-      }));
-      // Don't auto-calculate - let user click Compare button
-    },
-
-    calculateWhatIf: () => {
-      const { calculatedInput: input, whatIf } = get();
-      if (!input) return;
-
-      const currentSalary = input.salary;
-
-      // Don't calculate if no salary entered
-      if (currentSalary <= 0) {
-        logCalculatorWarning('Cannot calculate What If: No current salary');
-        return;
-      }
-
-      let newSalary: number;
-
-      switch (whatIf.type) {
-        case 'percentage':
-          newSalary = currentSalary * (1 + whatIf.value / 100);
-          break;
-        case 'amount':
-          newSalary = currentSalary + whatIf.value;
-          break;
-        case 'total':
-          newSalary = whatIf.value;
-          break;
-        default:
-          newSalary = currentSalary;
-      }
-
-      newSalary = Math.max(0, newSalary);
-
-      const whatIfInput = { ...input, salary: newSalary };
-      const whatIfResults = calculateTax(whatIfInput);
-      if (getPayePensionInputIssue(whatIfInput, whatIfResults)) {
-        set({ whatIfResults: null });
-        return;
-      }
-
-      set({ whatIfResults });
-      reportCalculationAnomalies(whatIfResults, 'what_if');
-    },
-
-    /**
-     * Clear What If scenario
-     * Resets What If results and returns to normal calculation view
-     */
-    clearWhatIf: () => {
-      set({
-        whatIfResults: null,
-        whatIf: {
-          enabled: false,
-          type: 'percentage',
-          value: 10,
-        },
       });
     },
   })),
@@ -1276,19 +1133,8 @@ export const useCalculatorActions = () =>
       removeIncomeSource: state.removeIncomeSource,
       calculate: state.calculate,
       reset: state.reset,
-      toggleWhatIf: state.toggleWhatIf,
-      setWhatIfType: state.setWhatIfType,
-      setWhatIfValue: state.setWhatIfValue,
-      calculateWhatIf: state.calculateWhatIf,
-      clearWhatIf: state.clearWhatIf,
     })),
   );
-
-// Selector for What If state
-export const useWhatIf = () => useCalculatorStore((state) => state.whatIf);
-
-// Selector for What If results
-export const useWhatIfResults = () => useCalculatorStore((state) => state.whatIfResults);
 
 // Export types and constants
 export type { IncomeSource };

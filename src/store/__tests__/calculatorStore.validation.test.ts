@@ -520,51 +520,6 @@ describe('Calculator Store Validation', () => {
     });
   });
 
-  describe('What-If Validation', () => {
-    describe('setWhatIfType', () => {
-      it('should accept valid what-if types', () => {
-        const { setWhatIfType } = useCalculatorStore.getState();
-        const validTypes = ['percentage', 'amount', 'total'] as const;
-
-        for (const type of validTypes) {
-          setWhatIfType(type);
-          expect(useCalculatorStore.getState().whatIf.type).toBe(type);
-        }
-      });
-
-      it('should reject invalid what-if type', () => {
-        const { setWhatIfType } = useCalculatorStore.getState();
-        const consoleSpy = jest.spyOn(console, 'warn').mockImplementation(() => {});
-
-        // @ts-expect-error Testing invalid input
-        setWhatIfType('invalid');
-
-        expect(consoleSpy).toHaveBeenCalled();
-        consoleSpy.mockRestore();
-      });
-    });
-
-    describe('setWhatIfValue', () => {
-      it('should accept valid what-if value', () => {
-        const { setWhatIfValue } = useCalculatorStore.getState();
-
-        setWhatIfValue(5000);
-
-        expect(useCalculatorStore.getState().whatIf.value).toBe(5000);
-      });
-
-      it('should reject Infinity', () => {
-        const { setWhatIfValue } = useCalculatorStore.getState();
-        const consoleSpy = jest.spyOn(console, 'warn').mockImplementation(() => {});
-
-        setWhatIfValue(Number.POSITIVE_INFINITY);
-
-        expect(consoleSpy).toHaveBeenCalled();
-        consoleSpy.mockRestore();
-      });
-    });
-  });
-
   describe('Boolean Validation', () => {
     it('should accept valid boolean for isMarried', () => {
       const { setIsMarried } = useCalculatorStore.getState();

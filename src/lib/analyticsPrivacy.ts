@@ -8,11 +8,7 @@ const LABELS: Record<string, readonly string[]> = {
   calculator_usage: ['paye'],
   calculator_start: ['paye_calculator'],
   calculator_completed: ['paye_calculator'],
-  calculator_error: [
-    'calculation_anomaly_primary',
-    'calculation_anomaly_previous_year',
-    'calculation_anomaly_what_if',
-  ],
+  calculator_error: ['calculation_anomaly_primary', 'calculation_anomaly_previous_year'],
   guide_started: ['page_load'],
   pro_calculator_started: ['page_load'],
   guide_results_shown: ['shown'],
@@ -103,7 +99,7 @@ export function sanitizeAnalyticsParameters(
   }
   if (action === 'calculator_error') {
     if (params.error_type === 'calculation_anomaly') result.error_type = params.error_type;
-    if (['primary', 'previous_year', 'what_if'].includes(String(params.source))) copyText('source');
+    if (['primary', 'previous_year'].includes(String(params.source))) copyText('source');
     if (Number.isInteger(params.anomaly_count) && Number(params.anomaly_count) > 0)
       result.anomaly_count = Number(params.anomaly_count);
     if (

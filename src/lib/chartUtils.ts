@@ -87,12 +87,8 @@ export interface TaxLiabilityData {
   label: string;
 }
 
-export function getTaxLiabilityData(
-  results: TaxCalculationResults,
-  whatIfResults?: TaxCalculationResults | null,
-): {
+export function getTaxLiabilityData(results: TaxCalculationResults): {
   current: TaxLiabilityData[];
-  whatIf?: TaxLiabilityData[];
 } {
   const buildData = (res: TaxCalculationResults): TaxLiabilityData[] => {
     const gross = res.grossSalary.annually;
@@ -147,7 +143,6 @@ export function getTaxLiabilityData(
 
   return {
     current: buildData(results),
-    whatIf: whatIfResults ? buildData(whatIfResults) : undefined,
   };
 }
 

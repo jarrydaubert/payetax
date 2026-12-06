@@ -111,27 +111,6 @@ describe('CalculatorStore Integration', () => {
       // Previous year may have different thresholds
       expect(state.previousYearResults?.grossSalary.annually).toBe(50000);
     });
-
-    it('should calculate What If scenario with real values', () => {
-      const { setSalary, calculate, toggleWhatIf, setWhatIfValue, calculateWhatIf } =
-        useCalculatorStore.getState();
-
-      setSalary(50000);
-      calculate();
-      toggleWhatIf();
-      setWhatIfValue(20); // 20% raise
-      calculateWhatIf();
-
-      const state = useCalculatorStore.getState();
-
-      expect(state.whatIfResults).not.toBeNull();
-      // 20% of £50k = £60k
-      expect(state.whatIfResults?.grossSalary.annually).toBe(60000);
-      // Should have higher tax due to higher rate band
-      expect(state.whatIfResults?.incomeTax.annually).toBeGreaterThan(
-        state.results?.incomeTax.annually ?? 0,
-      );
-    });
   });
 
   describe('Edge Cases with Real Calculator', () => {
