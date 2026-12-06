@@ -1283,7 +1283,7 @@ test.describe('Calculator critical @critical', () => {
       cash: 31317.6,
     },
   ]) {
-    test(`Rental income uses combined gross and the right tax basis for ${scenario.code || 'a blank code'} @critical`, async ({
+    test(`Rental income uses combined gross and the right tax basis for ${scenario.code || 'a blank or unrecognised code'} @critical`, async ({
       page,
     }) => {
       // Independent working: mixed-br-m1-primary-paye and
@@ -1312,6 +1312,17 @@ test.describe('Calculator critical @critical', () => {
       expect(await getYearlyTableValue(page, '20% Rate')).toBe(scenario.taxable);
       expect(await getYearlyTableValue(page, scenario.taxLabel)).toBe(scenario.tax);
       expect(await getYearlyTableValue(page, 'Net Pay')).toBe(scenario.cash);
+
+      if (!scenario.code) {
+        await expect(basis).not.toContainText('The supplied code was not usable');
+        // SD4 passes edit validation but has no supported Scottish PAYE rate.
+        await page.getByTestId('tax-code-input').fill('SD4');
+        await page.getByTestId('calculate-button').click();
+        await expect(page.getByText(/Tax code format not recognized/)).toBeVisible();
+        await expect(basis).toContainText('The supplied code was not usable');
+        expect(await getYearlyTableValue(page, scenario.taxLabel)).toBe(scenario.tax);
+        expect(await getYearlyTableValue(page, 'Net Pay')).toBe(scenario.cash);
+      }
     });
   }
 
