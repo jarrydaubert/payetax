@@ -45,7 +45,6 @@ const scriptSrcHosts = [
   'https://www.google-analytics.com',
   'https://js.sentry-cdn.com',
   'https://va.vercel-scripts.com',
-  'https://giscus.app',
 ];
 
 const connectSrcHosts = [
@@ -56,10 +55,7 @@ const connectSrcHosts = [
   'https://*.ingest.de.sentry.io',
   'https://va.vercel-scripts.com',
   'https://vercel.live',
-  'https://giscus.app',
 ];
-
-const frameSrcHosts = ['https://giscus.app'];
 
 const formActionHosts: string[] = [];
 
@@ -79,7 +75,7 @@ function buildCsp(isDevelopment: boolean): string {
     `img-src 'self' data: https: blob:`,
     `font-src 'self' data: https:`,
     `connect-src 'self' ${connectSrcHosts.join(' ')}`,
-    `frame-src 'self' ${frameSrcHosts.join(' ')}`,
+    `frame-src 'self'`,
     `worker-src 'self' blob:`,
     `object-src 'none'`,
     `base-uri 'self'`,
