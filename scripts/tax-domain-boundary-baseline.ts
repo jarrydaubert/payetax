@@ -70,12 +70,6 @@ const BASELINE_ENTRIES = [
   ],
   ['src/components/molecules/ResultTableRow.tsx', '@/constants/taxRates', ['type:PayPeriod']],
   [
-    'src/components/molecules/SalaryComparisonTable.tsx',
-    '@/constants/taxRates',
-    ['CURRENT_TAX_YEAR'],
-  ],
-  ['src/components/molecules/SalaryComparisonTable.tsx', '@/lib/taxCalculator', ['calculateTax']],
-  [
     'src/components/molecules/SalaryQuickResults.tsx',
     '@/lib/taxCalculator',
     ['type:TaxCalculationResults'],
@@ -85,18 +79,6 @@ const BASELINE_ENTRIES = [
     '@/constants/taxRates',
     ['CURRENT_TAX_YEAR', 'formatTaxYearDisplay'],
   ],
-  [
-    'src/components/molecules/TaxRatesOverview.tsx',
-    '@/constants/taxRates',
-    ['CURRENT_TAX_YEAR', 'TAX_RATES', 'formatTaxYearDisplay'],
-  ],
-  ['src/components/molecules/TaxRatesOverview.tsx', '@/lib/taxCalculator', ['calculateTax']],
-  [
-    'src/components/organisms/CalculatorContent.tsx',
-    '@/constants/taxRates',
-    ['CURRENT_TAX_YEAR', 'TAX_RATES'],
-  ],
-  ['src/components/organisms/CalculatorContent.tsx', '@/lib/taxCalculator', ['calculateTax']],
   [
     'src/components/organisms/CalculatorInputs/BasicInputs.tsx',
     '@/constants/taxRates',
