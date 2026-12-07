@@ -70,11 +70,6 @@ const BASELINE_ENTRIES = [
   ],
   ['src/components/molecules/ResultTableRow.tsx', '@/constants/taxRates', ['type:PayPeriod']],
   [
-    'src/components/molecules/SalaryQuickResults.tsx',
-    '@/lib/taxCalculator',
-    ['type:TaxCalculationResults'],
-  ],
-  [
     'src/components/molecules/ServerHero.tsx',
     '@/constants/taxRates',
     ['CURRENT_TAX_YEAR', 'formatTaxYearDisplay'],
@@ -85,11 +80,6 @@ const BASELINE_ENTRIES = [
     ['PERIODS', 'type:StudentLoanPlan'],
   ],
   ['src/components/organisms/IncomeSourceList.tsx', '@/constants/taxRates', ['PERIODS']],
-  [
-    'src/components/organisms/SalaryComparison/SalaryComparisonSection.tsx',
-    '@/lib/taxCalculator',
-    ['type:TaxCalculationInput', 'type:TaxCalculationResults'],
-  ],
   [
     'src/constants/freshness.ts',
     '@/constants/taxRates',
@@ -121,7 +111,6 @@ const BASELINE_ENTRIES = [
     '@/constants/taxRates',
     ['DEFAULT_HOURS_PER_WEEK', 'PERIODS', 'type:PayPeriod'],
   ],
-  ['src/lib/salaryComparison.ts', './taxCalculator', ['calculateTax']],
   [
     'src/lib/types/calculator.ts',
     '@/constants/taxRates',
