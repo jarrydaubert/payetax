@@ -4,9 +4,4 @@
  * This avoids the ambiguous `@/lib/validation` import path, which collides with
  * the validation barrel directory used by shared UI and API schemas.
  */
-export {
-  BooleanSchema,
-  ComparisonValueSchema,
-  NICategorySchema,
-  PensionContributionTypeSchema,
-} from './validation';
+export { BooleanSchema, NICategorySchema, PensionContributionTypeSchema } from './validation';

@@ -78,7 +78,6 @@ Covered areas include:
 - Homepage calculator flow.
 - Calculate button and result rendering.
 - Period selector behaviour.
-- Salary comparison tables.
 - Tax-code input handling.
 - Blog navigation back to the calculator.
 - Director Intelligence scenario comparison and critical flows.
