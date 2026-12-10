@@ -154,7 +154,6 @@ export const BlogFrontmatterSchema = z.object({
   author: fallbackString('PayeTax Team'), // Fallback to default on missing or invalid input
   featured: fallbackBoolean(false), // Fallback to false on missing or invalid input
   editorsPick: fallbackBoolean(false), // Show in Editor's Picks sidebar
-  deepDive: fallbackBoolean(false), // Show in Deep Dives section
   image: z.string().optional(), // Allow both URLs and relative paths
   imageAlt: z.string().optional(),
   readTime: fallbackString('5 min read'), // Fallback on missing or invalid input
