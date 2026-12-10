@@ -1,6 +1,6 @@
 import { render, screen } from '@/test/testing-library';
 import type { BlogPost } from '@/types/blog';
-import { ArticleCardDeepDive, ArticleCardLarge, ArticleCardSmall } from '../ArticleCard';
+import { ArticleCardLarge, ArticleCardSmall } from '../ArticleCard';
 
 jest.mock('next/image', () => ({
   __esModule: true,
@@ -60,7 +60,7 @@ describe('ArticleCard variants', () => {
   it('falls back to Tax Basics for invalid category', () => {
     const post = makePost({ category: 'unknown-category' });
 
-    render(<ArticleCardDeepDive post={post} />);
+    render(<ArticleCardLarge post={post} />);
 
     expect(screen.getByText('Tax Basics')).toBeInTheDocument();
   });

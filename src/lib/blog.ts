@@ -7,7 +7,6 @@
 
 import { cacheLife, cacheTag } from 'next/cache';
 import { BLOG_CATEGORIES, BLOG_CONFIG, getCategoryBySlug } from '@/config/blog.config';
-import { DEEP_DIVE_FALLBACK_SLUGS } from '@/constants/deepDives';
 import { getPostBySlug as getMDXPostBySlug, getAllPosts as getMDXPosts } from '@/lib/mdx';
 import type {
   BlogCategory,
@@ -40,7 +39,6 @@ function convertMDXPost(post: ReturnType<typeof getMDXPosts>[0]): BlogPost {
     updatedAt: post.updatedAt || post.publishedAt,
     featured: post.featured,
     editorsPick: post.editorsPick,
-    deepDive: post.deepDive,
     published: true, // All posts in /content/blog are published
     author: post.author || 'PayeTax Team',
     readTime: `${post.readingTime} min read`,
@@ -250,7 +248,6 @@ async function getCachedBlogPostBySlug(slug: string): Promise<BlogPost | null> {
     updatedAt: post.updatedAt || post.publishedAt,
     featured: post.featured,
     editorsPick: post.editorsPick,
-    deepDive: post.deepDive,
     published: true, // All posts in /content/blog are published
     author: post.author || 'PayeTax Team',
     readTime: `${post.readingTime} min read`,
@@ -370,31 +367,6 @@ export async function getEditorsPicks(limit: number = 5): Promise<BlogPost[]> {
     .slice(0, limit - editorsPicks.length);
 
   return [...editorsPicks, ...recentPosts].slice(0, limit);
-}
-
-/**
- * Get deep dive posts
- * Primary: Posts with deepDive: true frontmatter
- * Fallback: Curated slugs from constants
- */
-export async function getDeepDives(limit: number = 6): Promise<BlogPost[]> {
-  const allPosts = await getAllCachedPosts();
-
-  // Filter for deep dives
-  const deepDives = allPosts.filter((post) => post.deepDive === true);
-
-  // If we have enough deep dives, return them
-  if (deepDives.length >= 3) {
-    return deepDives.slice(0, limit);
-  }
-
-  // Backfill with curated slugs
-  const deepDiveSlugs = new Set(deepDives.map((p) => p.slug));
-  const fallbackPosts = DEEP_DIVE_FALLBACK_SLUGS.filter((slug) => !deepDiveSlugs.has(slug))
-    .map((slug) => allPosts.find((p) => p.slug === slug))
-    .filter((post): post is BlogPost => post !== undefined);
-
-  return [...deepDives, ...fallbackPosts].slice(0, limit);
 }
 
 /**

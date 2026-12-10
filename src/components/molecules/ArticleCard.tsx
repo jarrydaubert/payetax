@@ -1,10 +1,9 @@
 /**
  * Article Card Components
  *
- * Three variants for the blog redesign:
+ * Two variants for the blog redesign:
  * - ArticleCardLarge: Featured card with large image (16:10 aspect ratio)
  * - ArticleCardSmall: Compact card with square thumbnail
- * - ArticleCardDeepDive: 3-column grid cards
  */
 
 import Image from 'next/image';
@@ -189,51 +188,6 @@ export function ArticleCardSmall({ post, className }: ArticleCardProps) {
 
           {/* Meta */}
           <div className='flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground'>
-            <span>{post.readTime}</span>
-            <span aria-hidden='true'>|</span>
-            <time dateTime={post.publishedAt}>{formattedDateShort}</time>
-          </div>
-        </div>
-      </Link>
-    </article>
-  );
-}
-
-/**
- * Deep Dive Article Card
- * Used in the Deep Dives section - 3 column equal grid
- */
-export function ArticleCardDeepDive({ post, className }: ArticleCardProps) {
-  const { categoryConfig, imageSrc, blurDataUrl, href, alt, formattedDateShort } =
-    deriveCardModel(post);
-
-  return (
-    <article className={cn(cardSurface, className)}>
-      <Link href={href} className={cn('block', focusStyles)}>
-        {/* Image container - 16:10 aspect ratio */}
-        <div className='relative aspect-[16/10] overflow-hidden'>
-          <Image
-            src={imageSrc}
-            alt={alt}
-            fill
-            className='object-cover'
-            sizes='(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 33vw'
-            placeholder='blur'
-            blurDataURL={blurDataUrl}
-          />
-
-          {/* Category badge */}
-          <span className={categoryBadge}>{categoryConfig.label}</span>
-        </div>
-
-        {/* Content */}
-        <div className='p-4'>
-          <h3 className={cn('mb-2 line-clamp-2 text-base', cardTitle)}>{post.title}</h3>
-
-          <p className='mb-3 line-clamp-2 text-sm text-muted-foreground'>{post.excerpt}</p>
-
-          {/* Meta */}
-          <div className='flex items-center gap-2 text-xs text-muted-foreground'>
             <span>{post.readTime}</span>
             <span aria-hidden='true'>|</span>
             <time dateTime={post.publishedAt}>{formattedDateShort}</time>
