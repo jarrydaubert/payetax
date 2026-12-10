@@ -263,7 +263,7 @@ Examples:
 - Director Guide dashboard and input panels.
 - Zustand calculator and Director Guide stores.
 - Analytics event calls from UI actions.
-- Blog/search/filter components.
+- Blog navigation and pagination components.
 
 These tests are fast and good for state, rendering, validation, and contract assertions.
 
