@@ -27,12 +27,6 @@ const config: Config = {
         'accent-hero':
           'linear-gradient(to bottom right, hsl(var(--color-primary) / 0.1), hsl(var(--color-accent) / 0.05), transparent)',
 
-        // Action gradients (used in CategoryFilter glow effect)
-        'action-primary':
-          'linear-gradient(to right, var(--color-purple-600), var(--color-cyan-500))',
-        'action-primary-hover':
-          'linear-gradient(to right, var(--color-purple-700), var(--color-cyan-600))',
-
         // Special purpose gradients (21 uses total)
         'marriage-alert':
           'linear-gradient(to right, var(--color-pink-600), var(--color-purple-600))',
