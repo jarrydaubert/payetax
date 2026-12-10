@@ -6,7 +6,7 @@
  *
  * @example
  * ```typescript
- * import { NumberInputSchema, CategoryFilterSchema } from '@/lib/validation/index';
+ * import { NumberInputSchema, RegionSchema } from '@/lib/validation/index';
  * ```
  */
 
@@ -54,12 +54,6 @@ export {
   TaxBandSchema,
   TaxYearStringSchema,
 } from './emailValidation';
-// Molecules layer validation (filters)
-export {
-  type CategoryFilterData,
-  CategoryFilterSchema,
-  validateCategoryFilter,
-} from './moleculesValidation';
 // Page data validation
 export * from './pageDataValidation';
 // UI component validation (forms, inputs, checkboxes)
