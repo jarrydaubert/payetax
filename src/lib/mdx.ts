@@ -71,7 +71,7 @@ function calculateReadingTime(content: string): number {
 export function getAllPosts() {
   const files = getMDXFiles();
 
-  const posts = files.map((filename) => {
+  return files.map((filename) => {
     const { frontmatter, content, slug } = readMDXFile(filename);
     const readingTime = calculateReadingTime(content);
 
@@ -80,17 +80,8 @@ export function getAllPosts() {
       slug,
       readingTime,
       wordCount: content.trim().split(/\s+/).length,
-      _raw: {
-        sourceFilePath: `blog/${filename}`,
-        flattenedPath: `blog/${slug}`,
-      },
     };
   });
-
-  // Sort by published date (newest first) - use spread to avoid mutation
-  return [...posts].sort(
-    (a, b) => new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime(),
-  );
 }
 
 /**
@@ -207,49 +198,6 @@ export async function compileMDXContent(
   }
 
   return result;
-}
-
-/**
- * Get all unique categories from posts
- */
-export function getAllCategories() {
-  const posts = getAllPosts();
-  const categories = new Set(posts.map((post) => post.category));
-  return Array.from(categories);
-}
-
-/**
- * Get posts by category
- */
-export function getPostsByCategory(category: string) {
-  const posts = getAllPosts();
-  return posts.filter((post) => post.category === category);
-}
-
-/**
- * Get all unique tags from posts
- */
-export function getAllTags() {
-  const posts = getAllPosts();
-  const tags = new Set(posts.flatMap((post) => post.tags || []));
-  return Array.from(tags);
-}
-
-/**
- * Get posts by tag
- */
-export function getPostsByTag(tag: string) {
-  const posts = getAllPosts();
-  return posts.filter((post) => post.tags?.includes(tag));
-}
-
-/**
- * Get featured posts
- */
-export function getFeaturedPosts(limit?: number) {
-  const posts = getAllPosts();
-  const featured = posts.filter((post) => post.featured === true);
-  return limit ? featured.slice(0, limit) : featured;
 }
 
 /**
