@@ -89,11 +89,6 @@ const BASELINE_ENTRIES = [
   ['src/lib/calculatorMarginalTax.ts', '@/lib/taxCalculator', ['calculateTax']],
   ['src/lib/calculatorResultsPresenter.ts', '@/constants/taxRates', ['type:PayPeriod']],
   [
-    'src/lib/chartUtils.ts',
-    '@/constants/taxRates',
-    ['CURRENT_TAX_YEAR', 'SCOTTISH_TAX_RATES', 'TAX_RATES'],
-  ],
-  [
     'src/lib/email/outboundResultsDelivery.ts',
     '@/constants/taxRates',
     ['type:PayPeriod', 'type:TaxYear'],

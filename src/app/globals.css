@@ -28,14 +28,6 @@
   --ledger-blue-quiet: oklch(0.93 0.035 255);
   --ledger-focus: oklch(0.84 0.18 92);
 
-  /* Chart Colors - restrained ledger palette */
-  --chart-1: 214 46% 32%;
-  --chart-2: 212 22% 46%;
-  --chart-3: 8 58% 44%;
-  --chart-4: 39 62% 45%;
-  --chart-5: 25 52% 45%;
-  --chart-6: 151 42% 36%;
-
   /* Light-first Ledger theme */
   --background: var(--ledger-paper);
   --foreground: var(--ledger-ink);
@@ -114,14 +106,6 @@
   --ledger-blue: oklch(0.78 0.075 245);
   --ledger-blue-quiet: oklch(0.28 0.045 250);
   --ledger-focus: oklch(0.86 0.18 92);
-
-  /* Chart Colors - Brighter for dark mode visibility */
-  --chart-1: 212 62% 72%;
-  --chart-2: 212 24% 70%;
-  --chart-3: 8 64% 70%;
-  --chart-4: 39 68% 68%;
-  --chart-5: 25 58% 68%;
-  --chart-6: 151 48% 64%;
 
   --background: var(--ledger-paper);
   --foreground: var(--ledger-ink);
