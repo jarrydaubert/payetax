@@ -1009,13 +1009,6 @@ export function useDirectorFormData() {
 }
 
 /**
- * Hook for accessing a single form value with minimal subscriptions.
- */
-export function useDirectorFormValue<T>(selector: (formData: DirectorFormData) => T) {
-  return useDirectorGuideStore((state) => selector(state.formData));
-}
-
-/**
  * Hook for accessing a shallow-compared form slice (object/array selections).
  */
 export function useDirectorFormSlice<T>(selector: (formData: DirectorFormData) => T) {
