@@ -8,16 +8,7 @@
 import { cacheLife, cacheTag } from 'next/cache';
 import { BLOG_CATEGORIES, BLOG_CONFIG, getCategoryBySlug } from '@/config/blog.config';
 import { getPostBySlug as getMDXPostBySlug, getAllPosts as getMDXPosts } from '@/lib/mdx';
-import type {
-  BlogCategory,
-  BlogPaginationOptions,
-  BlogPost,
-  BlogSortOption,
-  RelatedPost,
-} from '@/types/blog';
-
-// Re-export the BlogError class from types
-export { BlogError } from '@/types/blog';
+import type { BlogCategory, BlogPaginationOptions, BlogPost, RelatedPost } from '@/types/blog';
 
 /**
  * Convert MDX post to BlogPost type
@@ -86,136 +77,20 @@ async function getAllCachedPosts(): Promise<BlogPost[]> {
 }
 
 /**
- * Sort posts based on the specified criteria
+ * Get a page of published posts in newest-first order.
  */
-function sortPosts(posts: BlogPost[], sortBy: BlogSortOption = 'date-desc'): BlogPost[] {
-  return [...posts].sort((a, b) => {
-    switch (sortBy) {
-      case 'date-desc':
-        return new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime();
-      case 'date-asc':
-        return new Date(a.publishedAt).getTime() - new Date(b.publishedAt).getTime();
-      case 'title-asc':
-        return a.title.localeCompare(b.title);
-      case 'title-desc':
-        return b.title.localeCompare(a.title);
-      default:
-        return 0;
-    }
-  });
-}
-
-/**
- * Filter posts based on provided options
- */
-function filterPosts(posts: BlogPost[], options: BlogPaginationOptions): BlogPost[] {
-  let filtered = [...posts];
-
-  // Filter by multiple categories (for nav groups)
-  if (options.categories && options.categories.length > 0) {
-    const categorySet = new Set(options.categories);
-    filtered = filtered.filter((post) => categorySet.has(post.category));
-  }
-  // Filter by single category
-  else if (options.category) {
-    filtered = filtered.filter((post) => post.category === options.category);
-  }
-
-  // Filter by tag (case-insensitive to handle frontmatter inconsistencies)
-  if (options.tag) {
-    const tagLower = options.tag.toLowerCase();
-    filtered = filtered.filter((post) => post.tags?.some((t) => t.toLowerCase() === tagLower));
-  }
-
-  // Filter by featured status
-  if (options.featured !== undefined) {
-    filtered = filtered.filter((post) => post.featured === options.featured);
-  }
-
-  // Filter by search query (title, excerpt, and tags)
-  if (options.searchQuery) {
-    const query = options.searchQuery.toLowerCase();
-    filtered = filtered.filter((post) => {
-      const inTitle = post.title.toLowerCase().includes(query);
-      const inExcerpt = post.excerpt.toLowerCase().includes(query);
-      const inTags = (post.tags ?? []).some((t) => t.toLowerCase().includes(query));
-      return inTitle || inExcerpt || inTags;
-    });
-  }
-
-  return filtered;
-}
-
-/**
- * Paginate an array of posts
- */
-function paginatePosts(posts: BlogPost[], page: number, pageSize: number) {
-  const start = (page - 1) * pageSize;
-  const end = start + pageSize;
-  return posts.slice(start, end);
-}
-
-/**
- * Get blog posts with optional filtering, sorting, and pagination
- * Can return either paginated response or simple array based on usage
- */
-// The `paginated: true` overload must come first: overloads resolve in order,
-// and the general signature would otherwise also match paginated calls.
-export async function getBlogPosts(options: BlogPaginationOptions & { paginated: true }): Promise<{
-  posts: BlogPost[];
-  pagination: {
-    page: number;
-    pageSize: number;
-    total: number;
-    pageCount: number;
-  };
-}>;
-export async function getBlogPosts(options?: BlogPaginationOptions): Promise<BlogPost[]>;
-export async function getBlogPosts(options: BlogPaginationOptions = {}): Promise<
-  | BlogPost[]
-  | {
-      posts: BlogPost[];
-      pagination: { page: number; pageSize: number; total: number; pageCount: number };
-    }
-> {
-  const {
-    page = 1,
-    pageSize = BLOG_CONFIG.postsPerPage,
-    sortBy = 'date-desc',
-    ...filterOptions
-  } = options;
-
-  // Get all posts
+export async function getBlogPosts({
+  page = 1,
+  pageSize = BLOG_CONFIG.postsPerPage,
+  categories,
+}: BlogPaginationOptions = {}): Promise<BlogPost[]> {
   const allPosts = await getAllCachedPosts();
-
-  // Filter posts
-  let posts = filterPosts(allPosts, filterOptions);
-
-  // Sort posts
-  posts = sortPosts(posts, sortBy);
-
-  // Calculate pagination
-  const total = posts.length;
-  const pageCount = Math.ceil(total / pageSize);
-
-  // Paginate posts
-  const paginatedPosts = paginatePosts(posts, page, pageSize);
-
-  // Return simple array if not explicitly requesting pagination object
-  // Note: Check value, not just presence, to avoid surprising behavior with { paginated: false }
-  if (options.paginated !== true) {
-    return paginatedPosts;
-  }
-
-  return {
-    posts: paginatedPosts,
-    pagination: {
-      page,
-      pageSize,
-      total,
-      pageCount,
-    },
-  };
+  const categorySet = new Set(categories);
+  const posts = categorySet.size
+    ? allPosts.filter((post) => categorySet.has(post.category))
+    : allPosts;
+  const start = (page - 1) * pageSize;
+  return posts.slice(start, start + pageSize);
 }
 
 /**
@@ -230,37 +105,7 @@ async function getCachedBlogPostBySlug(slug: string): Promise<BlogPost | null> {
 
   const post = getMDXPostBySlug(slug);
 
-  if (!post) {
-    return null;
-  }
-
-  const categoryData = getCategoryBySlug(post.category);
-
-  return {
-    id: post.slug,
-    title: post.title,
-    slug: post.slug,
-    excerpt: post.excerpt,
-    publishedAt: post.publishedAt,
-    category: post.category,
-    content: post.content,
-    categoryData,
-    updatedAt: post.updatedAt || post.publishedAt,
-    featured: post.featured,
-    editorsPick: post.editorsPick,
-    published: true, // All posts in /content/blog are published
-    author: post.author || 'PayeTax Team',
-    readTime: `${post.readingTime} min read`,
-    tags: post.tags || post.seoKeywords || [],
-    image: post.image,
-    imageAlt: post.imageAlt,
-    readingTime: post.readingTime,
-    wordCount: post.wordCount,
-    seoTitle: post.seoTitle || post.title,
-    seoDescription: post.seoDescription || post.excerpt,
-    seoKeywords: post.seoKeywords || post.tags || [],
-    canonicalUrl: post.canonicalUrl,
-  };
+  return post ? { ...convertMDXPost(post), content: post.content } : null;
 }
 
 /**
@@ -292,41 +137,10 @@ export async function getBlogCategories(): Promise<BlogCategory[]> {
 }
 
 /**
- * Get posts count for a category
+ * Get the total number of published posts.
  */
-export async function getBlogPostsCount(category?: string): Promise<number> {
-  const allPosts = await getAllCachedPosts();
-
-  if (!category) {
-    return allPosts.length;
-  }
-
-  return allPosts.filter((post) => post.category === category).length;
-}
-
-/**
- * Get featured blog posts (array)
- * Falls back to most recent posts if no featured posts exist
- */
-export async function getFeaturedPosts(): Promise<BlogPost[]> {
-  // getAllCachedPosts returns posts sorted by publishedAt desc
-  const allPosts = await getAllCachedPosts();
-  const featuredPosts = allPosts.filter((post) => post.featured === true);
-
-  if (featuredPosts.length === 0) {
-    // Fallback: most recent posts (already sorted)
-    return allPosts.slice(0, BLOG_CONFIG.featuredPostsCount);
-  }
-
-  return featuredPosts.slice(0, BLOG_CONFIG.featuredPostsCount);
-}
-
-/**
- * Get featured blog post (single)
- */
-export async function getFeaturedPost(): Promise<BlogPost | null> {
-  const featuredPosts = await getFeaturedPosts();
-  return featuredPosts[0] || null;
+export async function getBlogPostsCount(): Promise<number> {
+  return (await getAllCachedPosts()).length;
 }
 
 /**
@@ -370,18 +184,11 @@ export async function getEditorsPicks(limit: number = 5): Promise<BlogPost[]> {
 }
 
 /**
- * Get latest posts (excluding featured/carousel posts)
- * Posts are sorted by publishedAt desc (newest first)
+ * Get the newest published posts.
  */
-export async function getLatestPosts(
-  limit: number = 5,
-  excludeSlugs: string[] = [],
-): Promise<BlogPost[]> {
-  // getAllCachedPosts returns posts sorted by publishedAt desc
+export async function getLatestPosts(limit: number = 5): Promise<BlogPost[]> {
   const allPosts = await getAllCachedPosts();
-  const excludeSet = new Set(excludeSlugs);
-
-  return allPosts.filter((post) => !excludeSet.has(post.slug)).slice(0, limit);
+  return allPosts.slice(0, limit);
 }
 
 /**

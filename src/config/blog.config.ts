@@ -45,7 +45,6 @@ export const BlogCategorySchema = z.object({
 export const BlogConfigSchema = z
   .object({
     postsPerPage: z.number().int().min(1).max(50, 'Posts per page must be between 1 and 50'),
-    featuredPostsCount: z.number().int().min(1).max(10, 'Featured posts must be between 1 and 10'),
     relatedPostsCount: z.number().int().min(1).max(10, 'Related posts must be between 1 and 10'),
     categories: z.array(BlogCategorySchema).min(1, 'At least one category is required'),
   })
@@ -153,7 +152,6 @@ const CATEGORY_BY_SLUG = new Map(BLOG_CATEGORIES.map((c) => [c.slug, c] as const
  */
 export const BLOG_CONFIG = {
   postsPerPage: 12,
-  featuredPostsCount: 3,
   relatedPostsCount: 3,
   categories: BLOG_CATEGORIES,
 } satisfies BlogConfig;

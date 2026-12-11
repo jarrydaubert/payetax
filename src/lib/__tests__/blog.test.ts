@@ -3,13 +3,9 @@
  * Coverage Audit - PAYTAX-160
  *
  * Tests for blog post management functions:
- * - sortPosts
- * - filterPosts
- * - paginatePosts
  * - getBlogPosts
  * - getBlogPostBySlug
  * - getBlogCategories
- * - getFeaturedPosts
  * - getRelatedPosts
  */
 
@@ -35,8 +31,7 @@ jest.mock('@/config/blog.config', () => ({
     { slug: 'national-insurance', name: 'National Insurance', description: 'NI info' },
   ],
   BLOG_CONFIG: {
-    postsPerPage: 10,
-    featuredPostsCount: 3,
+    postsPerPage: 2,
     relatedPostsCount: 3,
   },
   getCategoryBySlug: jest.fn((slug: string) => ({
@@ -52,8 +47,6 @@ import {
   getBlogPostBySlug,
   getBlogPosts,
   getBlogPostsCount,
-  getFeaturedPost,
-  getFeaturedPosts,
   getRelatedPosts,
 } from '../blog';
 
@@ -106,77 +99,55 @@ describe('blog.ts', () => {
   });
 
   describe('getBlogPosts', () => {
-    it('should return all posts with default options', async () => {
+    it('returns the first page using the configured default size', async () => {
       const posts = await getBlogPosts();
-      expect(posts).toHaveLength(3);
+      expect(posts.map((post) => post.slug)).toEqual(['post-2', 'post-1']);
     });
 
-    it('should sort posts by date descending by default', async () => {
-      const posts = await getBlogPosts();
+    it('returns posts in descending publication order', async () => {
+      const posts = await getBlogPosts({ pageSize: 3 });
       // Most recent first
       expect(posts[0].slug).toBe('post-2'); // Jan 15
       expect(posts[1].slug).toBe('post-1'); // Jan 10
       expect(posts[2].slug).toBe('post-3'); // Jan 5
     });
 
-    it('should sort posts by date ascending', async () => {
-      const posts = await getBlogPosts({ sortBy: 'date-asc' });
-      expect(posts[0].slug).toBe('post-3');
-      expect(posts[2].slug).toBe('post-2');
-    });
-
-    it('should sort posts by title ascending', async () => {
-      const posts = await getBlogPosts({ sortBy: 'title-asc' });
-      expect(posts[0].title).toBe('Alpha Post');
-      expect(posts[1].title).toBe('Beta Post');
-      expect(posts[2].title).toBe('Gamma Post');
-    });
-
-    it('should sort posts by title descending', async () => {
-      const posts = await getBlogPosts({ sortBy: 'title-desc' });
-      expect(posts[0].title).toBe('Gamma Post');
-      expect(posts[2].title).toBe('Alpha Post');
-    });
-
     it('should filter by category', async () => {
-      const posts = await getBlogPosts({ category: 'tax-basics' });
+      const posts = await getBlogPosts({ categories: ['tax-basics'] });
       expect(posts).toHaveLength(2);
       for (const post of posts) {
         expect(post.category).toBe('tax-basics');
       }
     });
 
-    it('should filter by tag', async () => {
-      const posts = await getBlogPosts({ tag: 'basics' });
-      expect(posts).toHaveLength(1);
-      expect(posts[0].slug).toBe('post-3');
+    it('returns the expected posts on successive pages and none past the end', async () => {
+      const first = await getBlogPosts({ page: 1, pageSize: 2 });
+      const second = await getBlogPosts({ page: 2, pageSize: 2 });
+      const beyond = await getBlogPosts({ page: 3, pageSize: 2 });
+
+      expect(first.map((post) => post.slug)).toEqual(['post-2', 'post-1']);
+      expect(second.map((post) => post.slug)).toEqual(['post-3']);
+      expect(beyond).toEqual([]);
     });
 
-    it('should filter by featured status', async () => {
-      const posts = await getBlogPosts({ featured: true });
-      expect(posts).toHaveLength(1);
-      expect(posts[0].featured).toBe(true);
-    });
+    it('filters before paging and preserves input order for tied dates across pages', async () => {
+      mockGetAllPosts.mockReturnValue([
+        createMockPost({ slug: 'older', publishedAt: '2025-01-05' }),
+        createMockPost({ slug: 'tie-first', publishedAt: '2025-01-10' }),
+        createMockPost({
+          slug: 'other-category',
+          publishedAt: '2025-01-20',
+          category: 'income-tax',
+        }),
+        createMockPost({ slug: 'tie-second', publishedAt: '2025-01-10' }),
+        createMockPost({ slug: 'newer', publishedAt: '2025-01-15' }),
+      ]);
+      const options = { categories: ['tax-basics'], pageSize: 2 };
+      const first = await getBlogPosts({ ...options, page: 1 });
+      const second = await getBlogPosts({ ...options, page: 2 });
 
-    it('should filter by search query in title', async () => {
-      const posts = await getBlogPosts({ searchQuery: 'alpha' });
-      expect(posts).toHaveLength(1);
-      expect(posts[0].title).toBe('Alpha Post');
-    });
-
-    it('should paginate results', async () => {
-      const result = await getBlogPosts({ page: 1, pageSize: 2, paginated: true });
-      expect(result.posts).toHaveLength(2);
-      expect(result.pagination.page).toBe(1);
-      expect(result.pagination.pageSize).toBe(2);
-      expect(result.pagination.total).toBe(3);
-      expect(result.pagination.pageCount).toBe(2);
-    });
-
-    it('should return second page', async () => {
-      const result = await getBlogPosts({ page: 2, pageSize: 2, paginated: true });
-      expect(result.posts).toHaveLength(1);
-      expect(result.pagination.page).toBe(2);
+      expect(first.map((post) => post.slug)).toEqual(['newer', 'tie-first']);
+      expect(second.map((post) => post.slug)).toEqual(['tie-second', 'older']);
     });
   });
 
@@ -229,41 +200,6 @@ describe('blog.ts', () => {
     it('should return total post count', async () => {
       const count = await getBlogPostsCount();
       expect(count).toBe(3);
-    });
-
-    it('should return count for specific category', async () => {
-      const count = await getBlogPostsCount('tax-basics');
-      expect(count).toBe(2);
-    });
-  });
-
-  describe('getFeaturedPosts', () => {
-    it('should return featured posts', async () => {
-      const posts = await getFeaturedPosts();
-      expect(posts.length).toBeGreaterThan(0);
-    });
-
-    it('should return recent posts if no featured posts exist', async () => {
-      mockGetAllPosts.mockReturnValue([
-        createMockPost({ featured: false }),
-        createMockPost({ slug: 'post-2', featured: false }),
-      ]);
-
-      const posts = await getFeaturedPosts();
-      expect(posts.length).toBeGreaterThan(0);
-    });
-  });
-
-  describe('getFeaturedPost', () => {
-    it('should return first featured post', async () => {
-      const post = await getFeaturedPost();
-      expect(post).not.toBeNull();
-    });
-
-    it('should return null when no posts exist', async () => {
-      mockGetAllPosts.mockReturnValue([]);
-      const post = await getFeaturedPost();
-      expect(post).toBeNull();
     });
   });
 
