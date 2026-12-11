@@ -221,9 +221,8 @@ export const mdxComponents = {
     </em>
   ),
 
-  // Enhanced code (inline only - code blocks handled by rehype-pretty-code)
+  // Styles for inline and block code
   code: ({ children, className, ...props }: React.ComponentPropsWithoutRef<'code'>) => {
-    // Preserve className for rehype-pretty-code or custom MDX classes
     return (
       <code
         className={cn(

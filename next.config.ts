@@ -98,13 +98,7 @@ const nextConfig: NextConfig = {
 
     // Keep this list tight: only packages we actually ship and that are not already
     // covered by Next.js defaults.
-    optimizePackageImports: [
-      'framer-motion',
-      'next-mdx-remote',
-      'rehype-pretty-code',
-      'rehype-slug',
-      'remark-gfm',
-    ],
+    optimizePackageImports: ['framer-motion', 'next-mdx-remote', 'rehype-slug', 'remark-gfm'],
   },
 
   turbopack: {

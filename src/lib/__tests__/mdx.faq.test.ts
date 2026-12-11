@@ -2,10 +2,6 @@ jest.mock('next/cache', () => ({
   cacheLife: jest.fn(),
   cacheTag: jest.fn(),
 }));
-jest.mock('rehype-pretty-code', () => ({
-  __esModule: true,
-  default: jest.fn(),
-}));
 jest.mock('rehype-slug', () => ({
   __esModule: true,
   default: jest.fn(),

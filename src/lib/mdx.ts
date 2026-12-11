@@ -8,11 +8,6 @@ import matter from 'gray-matter';
 import { cacheLife, cacheTag } from 'next/cache';
 import { compileMDX } from 'next-mdx-remote/rsc';
 import type { ReactNode } from 'react';
-import rehypePrettyCode, {
-  type CharsElement,
-  type LineElement,
-  type Options,
-} from 'rehype-pretty-code';
 import rehypeSlug from 'rehype-slug';
 import remarkGfm from 'remark-gfm';
 import { mdxComponents } from '@/components/molecules/mdx-components';
@@ -107,23 +102,6 @@ export function getPostBySlug(slug: string) {
   };
 }
 
-const REHYPE_PRETTY_CODE_OPTIONS = {
-  theme: 'one-dark-pro',
-  keepBackground: false,
-  onVisitLine(node: LineElement) {
-    // Keep empty highlighted lines visible.
-    if (node.children.length === 0) {
-      node.children = [{ type: 'text', value: ' ' }];
-    }
-  },
-  onVisitHighlightedLine(node: LineElement) {
-    node.properties.className = [...(node.properties.className ?? []), 'line--highlighted'];
-  },
-  onVisitHighlightedChars(node: CharsElement) {
-    node.properties.className = ['word--highlighted'];
-  },
-} satisfies Options;
-
 /**
  * Internal MDX compilation function
  * Separated for better testability and caching
@@ -137,7 +115,7 @@ async function compileMDXInternal(content: string): Promise<ReactNode> {
       parseFrontmatter: false, // Already parsed with gray-matter
       mdxOptions: {
         remarkPlugins: [remarkGfm],
-        rehypePlugins: [rehypeSlug, [rehypePrettyCode, REHYPE_PRETTY_CODE_OPTIONS]],
+        rehypePlugins: [rehypeSlug],
       },
     },
   });
