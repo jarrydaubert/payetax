@@ -2392,6 +2392,15 @@ test.describe('Director input help @critical', () => {
       .getByRole('textbox', { name: 'Company Accounting Period End' })
       .filter({ visible: true });
 
+    const periodEndHelp = page.getByRole('button', {
+      name: 'Help for Company Accounting Period End',
+    });
+    await periodEndHelp.press('Enter');
+    await expect(
+      page.getByRole('region', { name: 'Help for Company Accounting Period End' }),
+    ).toContainText(/HMRC business tax account/i);
+    await periodEndHelp.press('Escape');
+
     await periodEnd.fill('2026-12-31');
     await calculateAndView(page);
     const confirmation = standardCompanyDatesConfirmation(page);

@@ -210,10 +210,11 @@ describe('DirectorGuide InputsPanel', () => {
     expect(state.pensionContribution).toBe(0);
   });
 
-  it('associates impossible accounting dates with an error until corrected', () => {
+  it('validates and clears the optional accounting period end', () => {
     render(<InputsPanel />);
 
     const input = screen.getByLabelText('Company Accounting Period End');
+    expect(input).toHaveValue('');
     fireEvent.change(input, { target: { value: '2026-02-29' } });
     expect(input).toHaveAttribute('aria-invalid', 'true');
     expect(input).toHaveAccessibleDescription(/Enter a valid date/);
@@ -221,6 +222,10 @@ describe('DirectorGuide InputsPanel', () => {
     expect(input).not.toHaveAttribute('aria-invalid');
     expect(input).not.toHaveAccessibleDescription(/Enter a valid date/);
     expect(useDirectorGuideStore.getState().formData.accountingPeriodEnd).toBe('2024-02-29');
+
+    fireEvent.change(input, { target: { value: '' } });
+    expect(input).toHaveValue('');
+    expect(useDirectorGuideStore.getState().formData.accountingPeriodEnd).toBe('');
   });
 
   it('updates monthly mode values, including contract month selection', () => {

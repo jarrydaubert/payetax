@@ -120,13 +120,6 @@ const BASELINE_ENTRIES = [
     '1000',
     4,
   ],
-  [
-    'src/components/molecules/DirectorGuide/inputs/EmploymentAllowanceInput.tsx',
-    'policy-value',
-    '10500',
-    1,
-  ],
-  ['src/components/molecules/DirectorGuide/inputs/PensionInput.tsx', 'policy-value', '60000', 1],
   ['src/components/molecules/TaxTrapInlineAlert.tsx', 'policy-value', '12570', 1],
   ['src/components/molecules/TaxTrapInlineAlert.tsx', 'policy-value', '100000', 1],
   ['src/components/organisms/CalculatorInputs/BasicInputs.tsx', 'tax-year', '2023-2024', 1],

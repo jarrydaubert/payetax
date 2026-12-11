@@ -58,16 +58,6 @@ const BASELINE_ENTRIES = [
     '@/lib/tax/strategyComparison',
     ['type:StrategyComparison'],
   ],
-  [
-    'src/components/molecules/DirectorGuide/inputs/StudentLoanInputs.tsx',
-    '@/constants/taxRates',
-    ['CURRENT_TAX_YEAR', 'TAX_RATES', 'type:StudentLoanPlan'],
-  ],
-  [
-    'src/components/molecules/DirectorGuide/inputs/StudentLoanInputs.tsx',
-    '@/lib/tax/studentLoanPlans',
-    ['getAvailableDirectorStudentLoanPlans'],
-  ],
   ['src/components/molecules/ResultTableRow.tsx', '@/constants/taxRates', ['type:PayPeriod']],
   [
     'src/components/molecules/ServerHero.tsx',
