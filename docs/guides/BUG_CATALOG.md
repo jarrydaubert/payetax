@@ -14,7 +14,7 @@ Symptoms:
 - Outputs change after refactors (tax/NI/SL/net) without intentional spec/rate updates.
 
 Primary detectors:
-- Playwright: `e2e/golden-master-PERFECT.spec.ts` (regression values & extraction)
+- Playwright: `e2e/calculator-critical.spec.ts` and `e2e/payslip-regression.spec.ts` (submitted results and period amounts)
 - Jest: `src/lib/__tests__/taxCalculator.*.test.ts`
 
 ### ROUNDING (Penny-level / payroll rounding)
@@ -33,7 +33,7 @@ Symptoms:
 - Wrong allowance or wrong “all at one rate” behavior.
 
 Primary detectors:
-- Playwright: golden master scenarios for BR/K/emergency
+- Playwright: `e2e/calculator-critical.spec.ts` (BR M1 and K-code results) and `e2e/tax-code-validation.spec.ts` (input validation)
 - Jest: tax code parsing + tax calculator tests
 
 ### MULTI-INCOME (PAYE vs non-employment income separation)

@@ -76,7 +76,7 @@ For tax-related bugs:
 1. **Verify inputs** - Is the salary/tax code valid?
 2. **Check taxRates.ts** - Are rates correct for tax year?
 3. **Trace calculation** - Derive expectations independently, including pay basis, period thresholds and rounding
-4. **Compare to primary sources** - Use the relevant year's official payroll rules and hand-derived verification fixtures; the production engine and its generated golden master are not independent proof
+4. **Compare to primary sources** - Use the relevant year's official payroll rules and hand-derived verification fixtures as independent evidence
 5. **Check edge cases** - £100k taper, Scottish rates
 
 ## Useful Commands

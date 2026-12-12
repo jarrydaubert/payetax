@@ -66,7 +66,7 @@ Primary files:
 - `src/lib/__tests__/taxCalculator.*.test.ts`
 - `src/lib/tax/__tests__/`
 - `src/constants/__tests__/taxRates.test.ts`
-- `e2e/golden-master-PERFECT.spec.ts`
+- `e2e/calculator-critical.spec.ts`
 - `e2e/payslip-regression.spec.ts`
 
 ### Browser And User Flow Behaviour
@@ -179,16 +179,15 @@ The three calculation-evidence layers have different jobs within the broader tes
 
 1. **Independent full-calculation fixtures.** The PAYE JSON suites and the Director
    reference portfolio anchor representative calculations to official sources. Keep the
-   expected amounts independent of production constants, output and generated golden masters.
+   expected amounts independent of production constants and output.
    Never copy engine output into an independent expectation. A separately named observation may
    record a divergence as evidence. Resolve disagreements against the derivation and primary evidence.
 2. **TypeScript rule and boundary tests.** Pin mechanics, invariants, validation, band edges,
    rounding, regional behaviour and cross-route consistency. Use statutory numbers independent
    of stored thresholds where a boundary assertion must detect policy drift.
-3. **Golden masters and browser E2E.** Generated golden masters use production output to
-   catch rendering and extraction regressions. The Director reference journeys use selected
-   independent expected amounts to check the submitted route. Browser-to-engine agreement
-   alone cannot establish legal correctness.
+3. **Submitted results in the browser.** Selected PAYE and Director journeys check submitted inputs
+   and displayed amounts against independent expectations. Payslip regression cases check values
+   and rounding in the breakdown table.
 
 
 Keep the portfolio compact and representative, not an exhaustive JSON matrix or test-only
@@ -324,14 +323,11 @@ Calculation correctness is guarded by distinct oracle layers. They are not inter
 
 Every calculation fix should add or update a failing-then-passing assertion in this layer.
 
-### Drift And UI Regression Oracle
+### Browser Regression Checks
 
-`e2e/golden-master-PERFECT.spec.ts` proves that the rendered browser flow and extraction path stay aligned with the current engine.
-
-- Fixture: `e2e/fixtures/golden-tax-cases-2025-26-COMPLETE.json`
-- Generator: `e2e/scripts/generate-golden-master.ts`
-
-Important limitation: the fixture is generated from `taxRates.ts` and `calculateTax()`. It cannot catch an engine that is wrong but self-consistent. Its job is to catch UI, form, rendering, browser, extraction, and regression drift.
+`e2e/calculator-critical.spec.ts` checks representative submitted PAYE results, including the
+historical Scottish scenario, pension methods and the results table. `e2e/payslip-regression.spec.ts`
+checks period-specific amounts and rounding. Run both through `bun run test:e2e:smoke`.
 
 ## Rounding And Threshold Policy
 
@@ -344,8 +340,6 @@ Rules:
 - Assert engine behaviour when published annual examples differ by a few pence from monthly-annualised output, and explain the rounding reason in the test.
 - When changing thresholds, add or update direct boundary tests such as marriage allowance and HICBC threshold pairs.
 - Do not assert equality between two statutory bases that legitimately differ. National Insurance has a payroll (pay period) basis and an annual earnings-period (directors) basis, which use different published thresholds and so give different answers for the same salary. Pin each against its own source and, where the gap matters, assert the gap itself so it cannot drift silently.
-
-The golden master is the browser regression baseline for rounding-sensitive scenarios, not the legal source of truth.
 
 ## Commands
 
@@ -360,8 +354,8 @@ bun install --frozen-lockfile
 ```bash
 bun run check:repo          # Lint, typecheck, contracts, tax-domain guards, freshness, test hygiene
 bun run test:no-coverage    # Jest without coverage thresholds
-bun run test:e2e:critical   # Chromium smoke + critical + golden paths
-bun run test:quick          # Unit fast + critical E2E
+bun run test:e2e:smoke      # Chromium smoke, calculator, Director and payslip checks
+bun run test:quick          # Jest without coverage plus Chromium smoke checks
 ```
 
 ### Full Confidence Checks
