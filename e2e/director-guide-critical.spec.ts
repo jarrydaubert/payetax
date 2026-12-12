@@ -1613,7 +1613,7 @@ function expectDirectorReferenceYear() {
   );
 }
 
-test('JGF-170 A: compares affordably funded low-profit recruiter strategies @critical', async ({
+test('JGF-170 A: compares funded recruiter strategies @critical @ci-financial', async ({
   page,
 }) => {
   expectDirectorReferenceYear();

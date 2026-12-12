@@ -74,12 +74,44 @@ jobs:
       - name: Build
         run: bun run build:ci
 
+      - name: Cache Playwright Chromium headless shell
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-shell-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+
+      - name: Install Playwright Chromium headless shell
+        run: bun run playwright install --only-shell chromium
+
+      - name: Run financial browser checks (Chromium)
+        id: financial-browser
+        shell: bash
+        env:
+          PLAYWRIGHT_USE_PREBUILT: "1"
+          PLAYWRIGHT_JSON_OUTPUT_NAME: audit-outputs/test-results/financial-results.json
+        run: |
+          bun run playwright test e2e/calculator-critical.spec.ts e2e/director-guide-critical.spec.ts \
+            --grep '@ci-financial' --project=chromium --workers=1 --retries=0 \
+            --reporter=list,json --trace=retain-on-failure
+          jq -e '
+            [.. | objects | select(has("expectedStatus")) |
+              [.expectedStatus, [.results[].status]]]
+            == [["passed", ["passed"]], ["passed", ["passed"]]]
+            or error("Expected exactly two first-attempt financial browser passes")
+          ' "$PLAYWRIGHT_JSON_OUTPUT_NAME"
+
+      - name: Upload financial browser diagnostics on failure
+        if: ${{ failure() && steps.financial-browser.outcome == 'failure' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: financial-browser-results
+          path: audit-outputs/test-results
+          retention-days: 7
+
       - name: Dependency audit
         if: ${{ !cancelled() && steps.unit-tests.outcome == 'success' }}
         run: bun run audit:deps
 
-  # Non-blocking while flake behaviour on CI runners is measured.
-  # Promote to a required check once it has run clean for a week.
   e2e-critical:
     name: E2E critical (non-blocking)
     runs-on: ubuntu-latest

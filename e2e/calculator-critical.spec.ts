@@ -406,7 +406,7 @@ test.describe('MC-03 input integrity @critical', () => {
     await expect(page.getByText(/Results were cleared/)).toHaveCount(0);
   });
 
-  test('retains one submitted PAYE scenario until Calculate, then Reset clears it', async ({
+  test('retains submitted PAYE results until Calculate, then clears on Reset @ci-financial', async ({
     page,
   }, testInfo) => {
     const salary = page.getByTestId('salary-input');
@@ -415,6 +415,7 @@ test.describe('MC-03 input integrity @critical', () => {
     const table = page.getByTestId('tax-results');
     await page.getByTestId('tax-code-input').fill('1257L');
     await typeAmount(salary, '30000.50');
+    await expect(table).toHaveCount(0);
     await calculate.press('Enter');
     expect(await getYearlyTableValue(page, 'Gross Pay')).toBe(30000.5);
     await expect(summary).toBeVisible();
@@ -435,7 +436,7 @@ test.describe('MC-03 input integrity @critical', () => {
     await page.screenshot({ path: testInfo.outputPath('draft.png'), fullPage: true });
 
     await calculate.press('Enter');
-    expect(await getYearlyTableValue(page, 'Gross Pay')).toBe(40000.5);
+    await expect.poll(() => getYearlyTableValue(page, 'Gross Pay')).toBe(40000.5);
     // 2025/26 Scottish Month 1: floor(3333.375 - 1048.26) = 2285; 21% less
     // (14,921 + 2,827) x 1% / 12 = £465.06. No NI; Plan 2 floors to £86/month.
     // https://www.gov.uk/guidance/rates-and-thresholds-for-employers-2025-to-2026

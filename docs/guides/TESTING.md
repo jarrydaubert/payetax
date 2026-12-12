@@ -439,8 +439,13 @@ GitHub enforces; changing those settings needs separate authorisation.
 - frozen-lockfile install
 - `bun run check:repo`
 - `bun run test:ci`
-- `bun run audit:deps`
 - `bun run build:ci`
+- two financial browser journeys against that build
+- `bun run audit:deps`
+
+The required browser step runs the two `@ci-financial` journeys on desktop Chromium with one
+worker and zero retries. They check exact submitted PAYE and Director results and the Calculate
+lifecycle. The step requires two actual passes and keeps diagnostics on failure.
 
 `CodeQL` does:
 
