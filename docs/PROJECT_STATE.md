@@ -54,7 +54,7 @@ See [calculation verification](guides/TESTING.md#calculation-verification-model)
 
 See [calculation verification](guides/TESTING.md#calculation-verification-model).
 
-### 3. Generated golden masters and browser E2E
+### 3. Submitted results and browser E2E
 
 See [calculation verification](guides/TESTING.md#calculation-verification-model).
 

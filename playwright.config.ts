@@ -99,7 +99,6 @@ export default defineConfig({
         '**/monetary-input-pan.spec.ts',
         '**/director-guide-critical.spec.ts',
         '**/payslip-regression.spec.ts',
-        '**/golden-master-PERFECT.spec.ts',
       ],
     },
 
@@ -118,7 +117,6 @@ export default defineConfig({
         '**/monetary-input-interaction.spec.ts',
         '**/director-guide-critical.spec.ts',
         '**/payslip-regression.spec.ts',
-        '**/golden-master-PERFECT.spec.ts',
       ],
     },
 

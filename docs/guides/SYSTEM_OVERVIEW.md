@@ -76,10 +76,10 @@ PayeTax is a Next.js and TypeScript public R&D project for UK tax calculation.
 | Result assembly | `TaxCalculationResults` exposes deductions and tax-code calculation basis. The target result contract exposes selected policy, relevant pay bases, pension method and every deduction; inspect code before claiming those fields are implemented. |
 
 PAYE and Director orchestration can use different statutory bases; reuse the rule owners
-without forcing equal results between different bases. Generated golden masters, API projections,
-Dataset/structured data, `llms.txt`, reports and article tables are downstream outputs, not policy
-sources. Published rates, thresholds and effective dates change through canonical policy data,
-current primary official-source evidence and independent verification.
+without forcing equal results between different bases. API projections, Dataset/structured data,
+`llms.txt`, reports and article tables are downstream outputs. Published rates, thresholds and
+effective dates change through canonical policy data, current primary official-source evidence
+and independent verification.
 
 The [ownership audit](../reports/paye-tax-domain-ownership-audit-2026-07-21.md) is dated
 evidence, not a second architecture plan. Remaining work and implementation order live in Linear.

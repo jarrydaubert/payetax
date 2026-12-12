@@ -208,8 +208,8 @@ assumptions must agree with deterministic results.
   before changing it, rather than optimising a generic SEO or word-count score.
 - Preserve the Scottish calculator's distinct annual Income Tax comparison purpose unless an
   explicit product decision changes it.
-- Never cite generated golden masters as independent statutory proof. Link canonical policy,
-  primary sources and reachable fixture workings instead of copying rate tables into prose.
+- Support statutory claims with links to canonical policy, primary sources and reachable fixture
+  workings.
 - Do not remove retired-route redirects, mass-delete/mass-`noindex` URLs or optimise crawl
   budget without evidence tied to retained canonical pages. An indexed-URL count alone does
   not establish traffic loss, cannibalisation or a crawl crisis.

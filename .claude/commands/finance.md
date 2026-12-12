@@ -19,7 +19,7 @@ Read `AGENTS.md` first. Keep this review read-only unless implementation is expl
 - Use official payroll tables or specifications for period thresholds, rounding and tax-code semantics. Do not substitute annual percentage arithmetic for payroll-period calculations.
 - Derive expected values independently of production functions. Show inputs, source dates, formula, period basis, rounding and expected versus actual values for each discrepancy.
 - Inspect the hand-derived suites under `src/test/payeVerificationFixtures/` and `src/lib/__tests__/taxCalculator.verification.test.ts`, plus relevant domain tests under `src/lib/tax/__tests__/`.
-- Generated golden-master fixtures demonstrate regression consistency, not independent statutory correctness. Follow the root verification requirements if implementing a change.
+- Follow the root verification requirements if implementing a change.
 
 ## Risk-Based Cases
 

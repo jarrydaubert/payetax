@@ -140,7 +140,7 @@ Use this format, not blanket checkmarks:
 - Do not claim `no PII in logs` unless log payloads and logged values were actually reviewed for the scoped routes.
 
 ### Testing & Regression Claims
-- Do not claim `golden master coverage exists` or similar unless the test file was opened.
+- Inspect the test assertions before claiming they cover a scenario.
 - Distinguish `test file exists`, `test asserts the right oracle`, and `test was executed`.
 
 ### Architecture
