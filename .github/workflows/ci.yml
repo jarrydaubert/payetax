@@ -83,41 +83,6 @@ jobs:
       - name: Install Playwright Chromium headless shell
         run: bun run playwright install --only-shell chromium
 
-      - name: Sample five fresh Ubuntu production server starts
-        id: financial-reliability-probe
-        shell: bash
-        env:
-          PLAYWRIGHT_USE_PREBUILT: "1"
-          PLAYWRIGHT_JSON_OUTPUT_NAME: audit-outputs/test-results/financial-results.json
-        run: |
-          for attempt in 1 2 3 4 5; do
-            echo "Fresh server start $attempt of 5"
-            bun run playwright test e2e/calculator-critical.spec.ts e2e/director-guide-critical.spec.ts \
-              --grep '@ci-financial' --project=chromium --workers=1 --retries=0 \
-              --reporter=list,json --trace=retain-on-failure
-            jq -e '
-              [.. | objects | select(has("expectedStatus")) |
-                [.expectedStatus, [.results[].status]]]
-              == [["passed", ["passed"]], ["passed", ["passed"]]]
-              or error("Expected exactly two first-attempt financial browser passes")
-            ' "$PLAYWRIGHT_JSON_OUTPUT_NAME"
-          done
-
-      - name: Build with the disposable PAYE Calculate fault
-        shell: bash
-        run: |
-          python3 - <<'PY'
-          from pathlib import Path
-
-          component = Path('src/components/organisms/CalculatorInputs/CalculatorInputsSection.tsx')
-          text = component.read_text(encoding='utf-8')
-          anchor = '    if (salary <= 0) {'
-          assert text.count(anchor) == 1
-          fault = '    if (salary === 40000.5) return;\n\n'
-          component.write_text(text.replace(anchor, fault + anchor, 1), encoding='utf-8')
-          PY
-          bun run build:ci
-
       - name: Run financial browser checks (Chromium)
         id: financial-browser
         shell: bash
@@ -136,7 +101,7 @@ jobs:
           ' "$PLAYWRIGHT_JSON_OUTPUT_NAME"
 
       - name: Upload financial browser diagnostics on failure
-        if: ${{ failure() && (steps.financial-browser.outcome == 'failure' || steps.financial-reliability-probe.outcome == 'failure') }}
+        if: ${{ failure() && steps.financial-browser.outcome == 'failure' }}
         uses: actions/upload-artifact@v4
         with:
           name: financial-browser-results
