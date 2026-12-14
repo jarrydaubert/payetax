@@ -16,13 +16,15 @@ async function expectInputGeometry(page: Page, width: number) {
     if (!(panel instanceof HTMLElement)) throw new Error('Input card is missing');
     const panelBox = panel.getBoundingClientRect();
     const fields = [...panel.querySelectorAll<HTMLLabelElement>('label[for]')]
-      .filter(
-        (label) => document.getElementById(label.htmlFor)?.getAttribute('role') !== 'checkbox',
-      )
+      .filter((label) => label.control?.getAttribute('role') !== 'checkbox')
       .map((label) => {
-        const labelGroup = label.parentElement;
-        const control = labelGroup?.parentElement?.children[1];
-        if (!(labelGroup && control)) throw new Error('Field row is incomplete');
+        const input = label.control;
+        // The pension method label sits directly in the row. Other labels share a group with help.
+        const labelGroup = label.parentElement?.contains(input) ? label : label.parentElement;
+        const control = labelGroup?.nextElementSibling;
+        if (!(labelGroup && input && control?.contains(input))) {
+          throw new Error(`Field row is incomplete for ${label.textContent?.trim()}`);
+        }
         const labelBox = labelGroup.getBoundingClientRect();
         const controlBox = control.getBoundingClientRect();
         return {
@@ -123,6 +125,7 @@ for (const theme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' });
     await openCalculatorForAmountEntry(page, isMobile);
     await page.getByTestId('married-checkbox').uncheck();
+    await page.evaluate(() => document.fonts.ready);
     await page.evaluate((value) => {
       document.documentElement.classList.toggle('dark', value === 'dark');
       document.documentElement.classList.toggle('light', value === 'light');
@@ -138,18 +141,18 @@ for (const theme of ['light', 'dark'] as const) {
             .evaluate((control) => Math.round(control.getBoundingClientRect().left)),
         ),
       );
-    // Measured defaults are 938/438/614px. Rounded budgets allow font variation,
-    // while catching a return to the 994/494/1070px layout from PR #174.
+    // With the pension method and State Pension age controls, defaults measure 982/494/670px.
+    // Leave room for font variation while still catching an extra field row.
     for (const [width, budget] of [
-      [393, 980],
-      [1280, 470],
-      [1440, 470],
-      [1512, 470],
-      [1920, 650],
+      [393, 1000],
+      [1280, 512],
+      [1440, 512],
+      [1512, 512],
+      [1920, 688],
     ] as const) {
       await page.setViewportSize({ width, height: 1080 });
       const geometry = await expectInputGeometry(page, width);
-      expect(geometry.height).toBeLessThanOrEqual(budget);
+      expect(geometry.height, `${width}px default card height`).toBeLessThanOrEqual(budget);
       // Revealing the partner amount must not move later fields between columns.
       const before = await controlPositions();
       await page.getByTestId('married-checkbox').check();
