@@ -45,7 +45,7 @@ At £6,708 salary (the annual Lower Earnings Limit), £256.20 employer NI leaves
 | Employer pension | Dividend tax | £15,283.64 → £15,283.65 | £37,563.82 → £37,563.81 |
 | Trading loss, All Dividends | Dividend tax | £9,613.53 → £9,613.54 | £56,361.47 → £56,361.46 |
 
-**Reproduce.** Submit each variant through Calculate. Load Full Inputs and Advanced Options for associated companies (enter 2 including the subject company), external income, pension and loss. Use Baseline Mix for the other-job and pension rows. The company and personal details reconcile the £80,000 starting profit, including £8,611.27 baseline personal tax. The pension variant shows the £70,000 post-pension amount explicitly. [JGF-49](https://linear.app/jgf-projects/issue/JGF-49) replaced the former Money Flow bars with these detail-card workings. See [JGF-170](https://linear.app/jgf-projects/issue/JGF-170) for the pending rounding decision.
+**Reproduce.** Submit each variant through Calculate. Load Full Inputs and Advanced Options for associated companies (enter 2 including the subject company), external income, pension and loss. Use Baseline Mix for the other-job and pension rows. The company and personal details reconcile the £80,000 starting profit, including £8,611.27 baseline personal tax. The pension variant shows the £70,000 post-pension amount explicitly. [JGF-49](https://linear.app/jgf-projects/issue/JGF-49) replaced the former Money Flow bars with these detail-card workings. See [JGF-30](https://linear.app/jgf-projects/issue/JGF-30) for the pending rounding decision.
 
 ## C · Contractor with committed cash
 
