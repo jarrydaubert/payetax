@@ -168,6 +168,7 @@ for an effective sacrifice into a registered pension.
 
 | Scenario ID | Sources and working |
 | --- | --- |
+| `salary-sacrifice-50k-20k-annual` | England, 2026–27. Use HMRC salary sacrifice guidance and the shared PAYE and NI derivations on £2,500 monthly cash pay. PAYE formula 1 uses £1,451 of whole-pound taxable pay. |
 | `net-pay-monthly-plan5`, `salary-sacrifice-monthly-plan5` | England, monthly. Use the relevant pension method above and HMRC Loan guidance on secondary Class 1 earnings. Net pay leaves the £4,500 NI and loan base intact, and sacrifice reduces both to £4,050. Use the published £2,083.33 threshold for the whole-pound calculation. |
 | `net-pay-scotland-annual` | Scottish Resolution, PAYE formula 4 and the net pay sources. £60,000 and £6,000 are converted to £5,000 gross and £500 pension per month. |
 | `net-pay-personal-allowance-taper` | England, annual input projected monthly. [HMRC adjusted net income](https://www.gov.uk/guidance/adjusted-net-income) and Income Tax Act 2007 §35 give £102,000 adjusted income and £11,570 allowance. PayeTax projects numeric code 1157, whose Month 1 free pay is 2 × £416.67 + £131.59 = £964.93. |

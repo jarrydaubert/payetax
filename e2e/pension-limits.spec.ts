@@ -18,6 +18,7 @@
  */
 
 import { expect, type Page, test } from '@playwright/test';
+import pensionFixtures from '../src/test/payeVerificationFixtures/pension-methods-2026-27.json';
 
 async function getTableValueByHeader(
   page: Page,
@@ -143,26 +144,37 @@ test.describe('Pension Limits - Annual Allowance Tests', () => {
     await expect(page.locator('tr:has-text("Total Tax Due")')).toBeVisible({ timeout: 5000 });
   });
 
-  test('Salary sacrifice vs net pay: £50k with £20k sacrifice', async ({ page }) => {
-    // Salary sacrifice: Employer reduces salary, adds to pension
-    // Result: Lower taxable income, employer NI savings
-    // £50k - £20k = £30k taxable
+  test('Salary sacrifice: £50k with £20k sacrifice', async ({ page }) => {
+    const fixture = pensionFixtures.scenarios.find(
+      (scenario) => scenario.id === 'salary-sacrifice-50k-20k-annual',
+    );
+    if (!fixture) throw new Error('Missing the independent £50k salary sacrifice fixture');
 
-    await page.getByTestId('salary-input').fill('50000');
-
+    await page.getByTestId('tax-year-select').click();
+    await page.getByRole('option', { name: /2026.*2027/ }).click();
+    await page.getByTestId('tax-code-input').fill(fixture.input.taxCode);
+    await page.getByTestId('salary-input').fill(String(fixture.input.salary));
+    await expect(page.getByRole('combobox', { name: 'Pay period' })).toHaveText('Annually');
+    await expect(page.getByRole('combobox', { name: 'Pension method' })).toHaveText(
+      'Salary sacrifice',
+    );
     await selectPensionAmountType(page);
     const pensionInput = page.getByTestId('pension-input');
-    await pensionInput.fill('20000');
+    await pensionInput.fill(String(fixture.input.pensionContribution));
     await pensionInput.blur();
 
     await page.getByTestId('calculate-button').click();
-    await expect(page.locator('tr:has-text("Total Tax Due")')).toBeVisible({ timeout: 5000 });
+    await expect(page.getByRole('row', { name: /Total Tax Due/ })).toBeVisible();
 
-    // Verify taxable income is reduced
-    const tax = await getTableValueByHeader(page, 'Total Tax Due', 'Yearly');
-
-    // Should match the calculator's payroll-period annualised tax for £30k taxable pay.
-    expect(tax).toBeCloseTo(3484.8, 1);
+    expect(await getTableValueByHeader(page, 'Pension', 'Yearly')).toBe(
+      fixture.expected.pensionContributionAnnual,
+    );
+    expect(await getTableValueByHeader(page, 'Total Tax Due', 'Yearly')).toBe(
+      fixture.expected.incomeTaxAnnual,
+    );
+    expect(await getTableValueByHeader(page, 'Total Tax Due', 'Monthly')).toBe(
+      fixture.expected.incomeTaxMonthly,
+    );
   });
 });
 

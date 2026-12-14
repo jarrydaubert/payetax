@@ -97,15 +97,9 @@ async function gotoWithRetry(page: Page, url: string): Promise<void> {
 
 /**
  * Set theme state for scan.
- * App runtime currently enforces dark mode, so avoid brittle UI-toggle heuristics.
+ * The app starts in light mode. Set the dark variant on the loaded route.
  */
 async function setTheme(page: Page, _theme: 'dark'): Promise<void> {
-  if (!page.url().includes('localhost')) {
-    await gotoWithRetry(page, '/');
-  }
-
-  await dismissCookieBanner(page);
-
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.evaluate(() => {
     const root = document.documentElement;
@@ -120,14 +114,8 @@ async function setTheme(page: Page, _theme: 'dark'): Promise<void> {
  * Stabilise animated UI before axe reads computed colours.
  */
 async function prepareForAxe(page: Page): Promise<void> {
-  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await setTheme(page, 'dark');
   await page.evaluate(() => {
-    const root = document.documentElement;
-    root.classList.remove('light');
-    root.classList.add('dark');
-    root.style.colorScheme = 'dark';
-    root.setAttribute('data-theme', 'dark');
-
     if (document.getElementById('axe-motion-stabiliser')) {
       return;
     }
@@ -227,9 +215,6 @@ test.describe('WCAG 2.2 AA - Full Page Scans', () => {
           const testName = `${pageConfig.name} should have no violations`;
 
           test(testName, async ({ page }) => {
-            // Set theme
-            await setTheme(page, theme);
-
             // Navigate to page
             await gotoWithRetry(page, pageConfig.url);
             await page.waitForLoadState('networkidle', { timeout: 10000 }).catch(() => {});
@@ -380,6 +365,50 @@ test.describe('WCAG 2.2 AA - Color Contrast', () => {
  * Tests keyboard accessibility for all interactive elements
  */
 test.describe('WCAG 2.2 AA - Keyboard Navigation', () => {
+  for (const viewport of ['desktop', 'mobile'] as const) {
+    for (const theme of ['light', 'dark'] as const) {
+      test(`privacy policy tables support keyboard access on ${viewport} in ${theme} mode`, async ({
+        page,
+      }) => {
+        await page.setViewportSize(TEST_CONFIG.viewports[viewport]);
+        await gotoWithRetry(page, '/privacy');
+        await dismissCookieBanner(page);
+        await expect(page.locator('html')).toHaveClass(/\blight\b/);
+        if (theme === 'dark') await setTheme(page, theme);
+        await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+
+        await page.locator('#controller p a').focus();
+        const stops = [
+          page.getByRole('region', { name: 'Data we process table', exact: true }),
+          page.getByRole('region', { name: 'Third parties table', exact: true }),
+          page.getByRole('button', { name: 'Remove previously saved figures' }),
+          page.getByRole('region', { name: 'Cookies and browser storage table', exact: true }),
+        ];
+
+        for (const stop of stops) {
+          await page.keyboard.press('Tab');
+          await expect(stop).toBeFocused();
+          if ((await stop.getByRole('table').count()) === 0) continue;
+
+          await expect(stop).toHaveCSS('outline-style', 'solid');
+          if (viewport === 'mobile') {
+            const scrollStart = await stop.evaluate((region) => region.scrollLeft);
+            await page.keyboard.press('ArrowRight');
+            await expect
+              .poll(() => stop.evaluate((region) => region.scrollLeft))
+              .toBeGreaterThan(scrollStart);
+          }
+        }
+
+        await expect(page.getByRole('link', { name: 'ico.org.uk', exact: true })).toBeVisible();
+        const policyLinks = page.locator('#controller p a, #your-rights p a, #contact p a');
+        for (const link of await policyLinks.all()) {
+          await expect(link).toHaveCSS('text-decoration-line', 'underline');
+        }
+      });
+    }
+  }
+
   test('homepage should be fully keyboard navigable', async ({ page }) => {
     await page.setViewportSize(TEST_CONFIG.viewports.desktop);
     await gotoWithRetry(page, '/');
@@ -412,6 +441,10 @@ test.describe('WCAG 2.2 AA - Touch Targets (2.5.8)', () => {
     await page.setViewportSize(TEST_CONFIG.viewports.mobile);
     await gotoWithRetry(page, '/');
     await dismissCookieBanner(page);
+
+    await expect(
+      page.getByRole('contentinfo').getByRole('link', { name: 'payetax', exact: true }),
+    ).toHaveAttribute('href', '/');
 
     // Snapshot sizes in the browser to avoid live-locator detach flakes in WebKit.
     const tooSmall = await page

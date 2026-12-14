@@ -512,7 +512,7 @@ export function BasicInputs() {
             if (method.success) setInput({ pensionMethod: method.data });
           }}
         >
-          <SelectTrigger id={pensionMethodId} className={fullWidthInputClass}>
+          <SelectTrigger id={pensionMethodId} className={cn(fieldControlClass, 'sm:w-64')}>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>

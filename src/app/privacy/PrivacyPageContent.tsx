@@ -2,6 +2,7 @@
 
 import { Calendar, CheckCircle, FileText, Lock, Scale, Shield, X } from 'lucide-react';
 import Link from 'next/link';
+import type { ReactNode } from 'react';
 import { ComparisonCards } from '@/components/molecules/ComparisonCards';
 import { DataFlowCards } from '@/components/molecules/DataFlowCards';
 import { FeatureGrid } from '@/components/molecules/FeatureGrid';
@@ -23,6 +24,21 @@ import {
 } from '@/constants/pages/privacyPageData';
 import { cn } from '@/lib/utils';
 import { LegacyFigureRemoval } from './LegacyFigureRemoval';
+
+const policyLinkClass = 'text-primary underline underline-offset-2 hover:text-primary/80';
+
+function PolicyTableRegion({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <section
+      aria-label={label}
+      // biome-ignore lint/a11y/noNoninteractiveTabindex: Keyboard users need a tab stop to scroll the policy table.
+      tabIndex={0}
+      className='overflow-x-auto rounded-sm border border-border bg-background focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring'
+    >
+      {children}
+    </section>
+  );
+}
 
 export function PrivacyPageContent() {
   return (
@@ -141,7 +157,7 @@ export function PrivacyPageContent() {
                 policy. You can reach us at{' '}
                 <a
                   href={`mailto:${PRIVACY_CONTACT_EMAIL}`}
-                  className='font-mono text-primary hover:text-primary/80'
+                  className={cn('font-mono', policyLinkClass)}
                 >
                   {PRIVACY_CONTACT_EMAIL}
                 </a>
@@ -161,7 +177,7 @@ export function PrivacyPageContent() {
                 to our server to prepare the results. We do not maintain a calculations database.
                 The table below summarises the data we process.
               </p>
-              <div className='overflow-x-auto rounded-sm border border-border bg-background'>
+              <PolicyTableRegion label='Data we process table'>
                 <table className='w-full min-w-3xl border-collapse text-sm'>
                   <thead>
                     <tr className='border-b border-border/60 text-left'>
@@ -197,7 +213,7 @@ export function PrivacyPageContent() {
                     ))}
                   </tbody>
                 </table>
-              </div>
+              </PolicyTableRegion>
             </LegalSection>
 
             {/* biome-ignore lint/correctness/useUniqueElementIds: Static ID required for in-page anchor navigation */}
@@ -208,7 +224,7 @@ export function PrivacyPageContent() {
                 appropriate safeguards such as the UK International Data Transfer Agreement or
                 Standard Contractual Clauses. We do not sell your data or use advertising networks.
               </p>
-              <div className='overflow-x-auto rounded-sm border border-border bg-background'>
+              <PolicyTableRegion label='Third parties table'>
                 <table className='w-full min-w-3xl border-collapse text-sm'>
                   <thead>
                     <tr className='border-b border-border/60 text-left'>
@@ -236,7 +252,7 @@ export function PrivacyPageContent() {
                     ))}
                   </tbody>
                 </table>
-              </div>
+              </PolicyTableRegion>
             </LegalSection>
 
             {/* biome-ignore lint/correctness/useUniqueElementIds: Static ID required for in-page anchor navigation */}
@@ -256,7 +272,7 @@ export function PrivacyPageContent() {
               </p>
               <LegacyFigureRemoval />
               <p>The site uses the following cookies and browser storage.</p>
-              <div className='overflow-x-auto rounded-sm border border-border bg-background'>
+              <PolicyTableRegion label='Cookies and browser storage table'>
                 <table className='w-full min-w-3xl border-collapse text-sm'>
                   <thead>
                     <tr className='border-b border-border/60 text-left'>
@@ -290,7 +306,7 @@ export function PrivacyPageContent() {
                     ))}
                   </tbody>
                 </table>
-              </div>
+              </PolicyTableRegion>
               <p>
                 Cookie lifetimes above are browser-side and separate from the data-retention period
                 configured for the GA4 property.
@@ -323,7 +339,7 @@ export function PrivacyPageContent() {
                 To exercise any of these, email us at{' '}
                 <a
                   href={`mailto:${PRIVACY_CONTACT_EMAIL}`}
-                  className='font-mono text-primary hover:text-primary/80'
+                  className={cn('font-mono', policyLinkClass)}
                 >
                   {PRIVACY_CONTACT_EMAIL}
                 </a>
@@ -337,7 +353,7 @@ export function PrivacyPageContent() {
                 Questions about this policy or how we handle data? Email{' '}
                 <a
                   href={`mailto:${PRIVACY_CONTACT_EMAIL}`}
-                  className='font-mono text-primary hover:text-primary/80'
+                  className={cn('font-mono', policyLinkClass)}
                 >
                   {PRIVACY_CONTACT_EMAIL}
                 </a>
@@ -350,7 +366,7 @@ export function PrivacyPageContent() {
                   href='https://ico.org.uk'
                   target='_blank'
                   rel='noopener noreferrer'
-                  className='text-primary hover:text-primary/80'
+                  className={policyLinkClass}
                 >
                   ico.org.uk
                 </a>
@@ -358,7 +374,7 @@ export function PrivacyPageContent() {
               </p>
               <p className='flex items-center gap-2 text-sm'>
                 <FileText className='size-4' aria-hidden='true' />
-                <Link href='/compliance' className='text-primary hover:text-primary/80'>
+                <Link href='/compliance' className={policyLinkClass}>
                   See our compliance and data-sources page
                 </Link>
               </p>

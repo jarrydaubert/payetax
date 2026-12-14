@@ -32,8 +32,13 @@ export function Footer({ appVersion, className }: FooterProps) {
     <div className={cn('relative z-[1] border-t border-border/60 px-8 py-12', className)}>
       <div className='mx-auto grid max-w-[1100px] grid-cols-1 items-center gap-x-6 gap-y-4 text-center md:grid-cols-[auto_minmax(0,1fr)_auto] md:text-left'>
         {/* Brand - links back to home */}
-        <Link href='/' className='brand-wordmark text-xl text-foreground'>
-          paye<span className='text-primary'>tax</span>
+        <Link
+          href='/'
+          className='brand-wordmark inline-flex min-h-6 items-center justify-center text-xl text-foreground md:justify-start'
+        >
+          <span>
+            paye<span className='text-primary'>tax</span>
+          </span>
         </Link>
 
         {/* Links - no `as Route` casts; routes validated by typedRoutes in next.config */}

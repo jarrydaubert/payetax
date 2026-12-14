@@ -18,6 +18,41 @@
   "tolerancePence": 0.01,
   "scenarios": [
     {
+      "id": "salary-sacrifice-50k-20k-annual",
+      "description": "England, £50,000/year with a £20,000 fixed annual sacrifice. Monthly cash pay is £2,500. PAYE is floor(£2,500 - £1,048.26 Month 1 free pay) × 20% = £290.20. Category A NI on the reduced cash pay is (£2,500 - £1,048) × 8% = £116.16. Take-home is £2,093.64 per month. Multiply monthly amounts by 12 for the steady-pay projection.",
+      "input": {
+        "taxYear": "2026-2027",
+        "taxCode": "1257L",
+        "isScottish": false,
+        "isMarried": false,
+        "partnerGrossWage": 0,
+        "isBlind": false,
+        "payNoNI": false,
+        "pensionMethod": "salary-sacrifice",
+        "pensionContributionType": "amount",
+        "studentLoanPlans": [],
+        "niCategory": "A",
+        "hoursPerWeek": 40,
+        "salary": 50000,
+        "payPeriod": "annually",
+        "pensionContribution": 20000
+      },
+      "expected": {
+        "taxFreeAmount": 12570,
+        "incomeTaxAnnual": 3482.4,
+        "incomeTaxMonthly": 290.2,
+        "nationalInsuranceAnnual": 1393.92,
+        "nationalInsuranceMonthly": 116.16,
+        "studentLoanAnnual": 0,
+        "studentLoanMonthly": 0,
+        "pensionContributionAnnual": 20000,
+        "netPayAnnual": 25123.68,
+        "netPayMonthly": 2093.64,
+        "pensionMethod": "salary-sacrifice",
+        "pensionShortfall": false
+      }
+    },
+    {
       "id": "net-pay-monthly-plan5",
       "description": "England, £4,500/month, 10% net pay. PAYE is floor(£4,050 - £1,048.26 Tables A free pay) × 20% = £600.20. NI is (£4,189 - £1,048) × 8% + (£4,500 - £4,189) × 2% = £257.50. Using the published £2,083.33 monthly Plan 5 threshold, floor((£4,500 - £2,083.33) × 9%) = £217. Take-home £4,500 - £450 - £600.20 - £257.50 - £217 = £2,975.30.",
       "input": {
