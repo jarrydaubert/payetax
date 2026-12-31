@@ -1,6 +1,6 @@
 # System Overview
 
-PayeTax is a Next.js and TypeScript public R&D project for UK tax calculation.
+PayeTax uses Next.js and TypeScript for its UK pay and tax calculator, TaxInsights publication and Director Intelligence tools and guidance.
 
 ## User Surface
 

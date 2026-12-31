@@ -79,6 +79,11 @@ describe('llms.txt route', () => {
     expect(text).toContain(`Last updated: ${expectedContentDate}`);
     expect(text).not.toContain('Last updated: 2035-12-31');
     expect(text).toContain('## Main Pages');
+    expect(text).toContain('take-home pay calculator, TaxInsights and Director Intelligence');
+    expect(text).toContain('[TaxInsights](https://payetax.co.uk/blog)');
+    expect(text).toContain('select Calculate');
+    expect(text).toContain('plan company cash and find guidance on records and deadlines');
+    expect(text).not.toMatch(/R&D|project notes|real-time calculations|Jarryd|Aubert/i);
     expect(text).toContain('## Citable PAYE Rates and Take-Home Examples');
     expect(text).toContain('## Reviewed Current Tax Guidance');
     expect(text).toContain('No reviewed guidance entries are currently available.');

@@ -4,7 +4,7 @@ The authoritative repository guidance for Codex, Claude Code and contributors. K
 
 ## What This Is
 
-PayeTax is Jarryd Aubert's UK tax-calculator R&D project. It exists to exercise deterministic calculation correctness, edge-case handling, API hardening, observability, deployment hygiene, and clear public documentation.
+PayeTax helps people in the UK understand pay, tax and money. Its three pillars are an accurate, intuitive and enjoyable pay and tax calculator, TaxInsights (a British publication about tax, money and work) and Director Intelligence (a guide to finances, records and obligations for limited-company directors). See [product direction](docs/business/PRODUCT_DIRECTION.md).
 
 It is not a commercial growth site. Keep the product useful, accurate, and simple.
 

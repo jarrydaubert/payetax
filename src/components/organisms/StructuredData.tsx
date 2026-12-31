@@ -209,31 +209,6 @@ interface HowToSchema {
   }>;
 }
 
-interface PersonSchema {
-  '@context': 'https://schema.org';
-  '@type': 'Person';
-  name: string;
-  jobTitle: string;
-  description: string;
-  worksFor?: {
-    '@type': 'Organization';
-    name: string;
-  };
-  hasCredential?: Array<{
-    '@type': 'EducationalOccupationalCredential';
-    credentialCategory: string;
-    recognizedBy: {
-      '@type': 'Organization';
-      name: string;
-    };
-  }>;
-  knowsAbout?: string[];
-  alumniOf?: Array<{
-    '@type': 'Organization';
-    name: string;
-  }>;
-}
-
 interface DatasetSchema {
   '@context': 'https://schema.org';
   '@type': 'Dataset';
@@ -322,7 +297,6 @@ export type SchemaType =
   | BlogPostingSchema
   | FinancialServiceSchema
   | HowToSchema
-  | PersonSchema
   | DatasetSchema
   | SalaryCalculationSchema;
 
@@ -603,7 +577,6 @@ export interface StructuredDataProps {
     | 'article'
     | 'financialservice'
     | 'howto'
-    | 'person'
     | 'dataset'
     | 'salarycalculation';
   /** Optional custom schema data that overrides defaults */
@@ -644,18 +617,6 @@ export interface StructuredDataProps {
     /** Article section/category */
     articleSection?: string;
   };
-  /** Expert person data */
-  expert?: {
-    name: string;
-    jobTitle: string;
-    description: string;
-    organization?: string;
-    credentials?: Array<{
-      name: string;
-      issuedBy: string;
-    }>;
-    expertise?: string[];
-  };
   /** Salary calculation data for programmatic salary pages */
   salaryData?: {
     salary: number;
@@ -683,7 +644,6 @@ export function StructuredData({
   itemList,
   faqs,
   articleData,
-  expert,
   salaryData,
 }: StructuredDataProps): React.ReactNode {
   let schemaData: SchemaType | null = null;
@@ -806,38 +766,6 @@ export function StructuredData({
     case 'howto':
       schemaData = (data as HowToSchema) || HOW_TO_DATA;
       break;
-
-    case 'person': {
-      if (!expert) return null;
-
-      schemaData = {
-        '@context': 'https://schema.org',
-        '@type': 'Person',
-        name: expert.name,
-        jobTitle: expert.jobTitle,
-        description: expert.description,
-        ...(expert.organization && {
-          worksFor: {
-            '@type': 'Organization',
-            name: expert.organization,
-          },
-        }),
-        ...(expert.credentials && {
-          hasCredential: expert.credentials.map((cred) => ({
-            '@type': 'EducationalOccupationalCredential',
-            credentialCategory: cred.name,
-            recognizedBy: {
-              '@type': 'Organization',
-              name: cred.issuedBy,
-            },
-          })),
-        }),
-        ...(expert.expertise && {
-          knowsAbout: expert.expertise,
-        }),
-      } as PersonSchema;
-      break;
-    }
 
     case 'dataset':
       schemaData = (data as DatasetSchema) || generateDatasetData();

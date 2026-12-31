@@ -38,7 +38,7 @@ function toUtcSitemapDate(value: string): string {
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const baseUrl = SITE_URL;
   const taxContentLastModified = toUtcSitemapDate(RATES_LAST_VERIFIED);
-  const aboutLastModified = toUtcSitemapDate('2026-06-19');
+  const aboutLastModified = toUtcSitemapDate('2026-12-31');
   const installLastModified = toUtcSitemapDate('2026-06-07');
   const privacyLastModified = toUtcSitemapDate(PRIVACY_LAST_UPDATED_ISO);
 

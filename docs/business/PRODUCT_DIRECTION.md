@@ -1,4 +1,4 @@
-# What We Are, What We Are Not, And What We Want To Be
+# PayeTax product direction
 
 Owner: Product + Engineering
 
@@ -6,27 +6,15 @@ This document is the strategic compass for PayeTax. Use it before audits, backlo
 
 Planned work, priorities and progress belong in the [PayeTax Linear project](https://linear.app/jgf-projects/project/payetax-ecec16170865). This document owns durable scope decisions and the filter for choosing work; it is not a delivery queue.
 
-## Short Version
+## What PayeTax is for
 
-PayeTax is a UK take-home pay calculator that explains payroll reality, not just averages.
+PayeTax helps people in the UK understand pay, tax and money. Three complementary parts serve that purpose.
 
-The product should become the trusted place to understand PAYE outcomes: what changed, why a payslip looks different from an estimate, and which assumptions matter. It should not become a broad personal finance app, a generic tax blog, or an AI tax adviser.
+- **The UK pay and tax calculator** should make understanding take-home pay accurate, intuitive and enjoyable. Show what changed, which assumptions matter and why a payslip might differ from an estimate.
+- **TaxInsights** is a British publication about tax, money and work. Give readers a reason to read for pleasure as well as a practical answer when they need one.
+- **Director Intelligence** helps limited-company directors without accounting expertise understand their finances, check records and recognise obligations. Give them a way to plan and verify figures as their company changes.
 
-Director Intelligence is a free, independent financial information and calculation utility for UK
-limited-company directors. It helps directors identify figures from their records, understand which
-periods and obligations apply, plan and verify finances, and see what to check as their company changes.
-
-## What We Are
-
-PayeTax is:
-
-- A UK PAYE calculator focused on accuracy, privacy, speed, and clear user outcomes.
-- A deterministic calculation product first, with explanations wrapped around the result.
-- A source-backed trust utility, not a growth-hacked content farm.
-- A portfolio-first product that should be impressive because it is useful, disciplined, and reliable.
-- A practical guide to payroll realities: tax codes, National Insurance, student loans, pensions, salary sacrifice, Scottish tax, director pay, and timing differences.
-
-The default user is someone trying to understand their pay, tax, or payslip without handing personal data to a sales funnel.
+Keeping PayeTax accurate, accessible, private and dependable is an ongoing responsibility. Judge the product by what it does for people. Improvements, expansion, growth and commercial opportunities are deliberate choices. Consider the benefit to users and the work needed to sustain it.
 
 ## What We Are Not
 
@@ -38,14 +26,14 @@ PayeTax is not:
 - A generic SaaS funnel with calculator branding.
 - A thin programmatic SEO site.
 - A chatbot-first tax assistant.
-- A place to publish broad tax news unless it directly improves calculator trust or user decisions.
+- A generic news feed or a publication driven by search volume.
 - A paid product by default.
 
 If an idea needs one of these identities to make sense, it is probably out of scope unless the product direction changes explicitly.
 
-## What We Want To Be
+## Understanding pay
 
-PayeTax should become the clearest UK pay and tax explanation utility for real-world PAYE questions.
+Help people make sense of their take-home pay and the details on their payslips.
 
 The strongest future version helps users answer:
 
@@ -57,11 +45,9 @@ The strongest future version helps users answer:
 
 The product should feel calm, credible, fast, and precise. It should earn trust through visible assumptions, source-backed explanations, tested calculations, and honest limits.
 
-## Product Moat
+### Payroll realities
 
-The moat is payroll realism.
-
-Most calculators estimate annual take-home pay. PayeTax should be better at explaining the messy details users actually encounter:
+Explain the details people encounter in real payroll situations:
 
 - cumulative and non-cumulative PAYE
 - weekly, fortnightly, four-weekly, monthly, and annual pay periods
@@ -88,28 +74,18 @@ distinct. Show which company or personal period an estimate covers and which rec
 actual balance or deadline. Use shared rules and explicit calculation. Keep accounts and tax
 assistance self-service, with minimal data collection and separate approval for new capabilities.
 
-## Content Strategy
+## TaxInsights
 
-Content should behave like calculator support, not a separate media business.
+A story can stand on its own when it answers a question or satisfies a reader's curiosity about tax, money or work. A calculator link earns its place when it helps the reader take a useful next step.
 
-Good PayeTax content:
+Our ambition is a publication that combines factual precision and warmth with the occasional dry observation about the absurdities of everyday systems. The [editorial voice guide](../blog/VOICE_AND_STYLE.md) governs how we write and review articles.
 
-- answers questions users naturally have before or after calculating
-- supports calculator trust with official or primary sources
-- uses UK terminology and UK spellings
-- explains assumptions and limits clearly
-- links back to relevant tools or calculator states
-- avoids padding, keyword stuffing, and generic tax commentary
+- Use UK terminology and spelling. Explain the consequences of a rule in everyday terms.
+- Check facts against primary sources. Make assumptions, dates and limits clear.
+- Give readers something beyond a restatement of official guidance.
+- Choose topics for their value to readers. Avoid padding, keyword stuffing, thin variants and promotional copy.
 
-Poor PayeTax content:
-
-- chases unrelated volume
-- repeats HMRC pages without adding calculator-specific clarity
-- targets broad tax terms without a matching user journey
-- creates thin variants for SEO coverage
-- sounds like generic SaaS marketing
-
-The homepage and core calculator routes should own broad calculator intent. Tool pages should own distinct use cases. Blog posts should answer "why" and "how" questions that make the tools more trustworthy.
+The homepage and core calculator routes own broad calculator intent. Tool pages serve distinct use cases. TaxInsights can explore the questions behind those tools and the wider world of money and work.
 
 ## Technology Direction
 
@@ -151,7 +127,7 @@ When AI is used, the calculation remains deterministic and the explanation remai
 Before adding a backlog item, running a skill audit, or planning a feature, ask:
 
 1. Does this improve accuracy, trust, clarity, usefulness, resilience, or maintainability?
-2. Does it help users understand UK PAYE or make an evidenced limited-company financial decision?
+2. Does it help someone understand their pay, learn about tax, money or work, or make an informed limited-company decision?
 3. Is the target user and pain clear?
 4. Can it be tested or verified without hand-waving?
 5. Does it preserve privacy and avoid unnecessary data collection?
@@ -170,7 +146,7 @@ Examples:
 - Copy work should sound precise, UK-native, and calm rather than hyped.
 - Engineering work should protect calculation correctness, privacy, performance, accessibility, and maintainability.
 - AI SEO work should reinforce real expertise and citations without pretending PayeTax is a broad tax authority.
-- Content strategy should produce tool-adjacent explanations, not a generic tax publication calendar.
+- Editorial work should give readers a worthwhile answer, explanation or story, with evidence proportionate to its claims.
 
 ## Quality Bar
 
@@ -193,9 +169,7 @@ More is not automatically better. A smaller product that users trust beats a lar
 
 When in doubt, build toward this sentence:
 
-Help people understand UK pay and tax through accurate estimates and evidence they can check.
-For PAYE, start with take-home pay and payslip questions. For Director Intelligence, start with
-the company or personal financial decision the director needs to make.
+Help people understand UK pay, tax and money through accurate estimates, engaging explanations and evidence they can check. Start with the question the reader or director needs to answer.
 
 ## Protected product and search contracts
 

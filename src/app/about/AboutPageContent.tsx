@@ -3,14 +3,13 @@
 
 import {
   ArrowRight,
+  BookOpen,
   Calculator,
   CheckCircle2,
-  Code2,
   FileText,
   Gauge,
   Lock,
   Scale,
-  ShieldCheck,
   Workflow,
 } from 'lucide-react';
 import Link from 'next/link';
@@ -18,45 +17,45 @@ import { Button } from '@/components/ui/button';
 import { formatIsoDateForDisplay, RATES_LAST_VERIFIED } from '@/constants/freshness';
 import { cn } from '@/lib/utils';
 
-const LAB_NOTES = [
+const EXAMPLES = [
   {
-    eyebrow: 'Deterministic logic',
-    title: 'There is a right answer',
-    body: 'PAYE, NI, student loans, pension deductions, and tax codes can be checked against published thresholds and known payslip behaviour.',
+    eyebrow: 'Take-home pay',
+    title: 'What would a pay rise mean for me?',
+    body: 'Try your current salary and the new figure. Compare the estimates for the same pay period to see how much extra you could take home.',
     icon: Calculator,
   },
   {
-    eyebrow: 'Edge cases',
-    title: 'The awkward cases matter',
-    body: 'The useful work is in the margins: tax-code variants, Scottish bands, student-loan combinations, Director scenarios, and threshold cliffs.',
+    eyebrow: 'TaxInsights',
+    title: 'Does an early payday matter?',
+    body: 'Getting paid early for Christmas sounds simple. Our guide looks at which payday counts and what to check on your payslip and Universal Credit statement.',
+    icon: BookOpen,
+  },
+  {
+    eyebrow: 'Director Intelligence',
+    title: 'What can my company afford?',
+    body: 'Compare salary and dividends or plan this month’s cash draw. Check your bank balance, unpaid bills and the amounts you need to set aside.',
     icon: Scale,
   },
   {
     eyebrow: 'Privacy',
-    title: 'Salary exploration should stay quiet',
-    body: 'Core calculator inputs run in the browser. Email results are opt-in, and production integrations are kept narrow.',
+    title: 'Where do my figures go?',
+    body: 'Interactive calculations run in your browser. If you choose to email your results, PayeTax sends your inputs to the server to prepare the email.',
     icon: Lock,
-  },
-  {
-    eyebrow: 'Operations',
-    title: 'Public software needs guardrails',
-    body: 'CI, Sentry, rate limiting, typed tests, and deploy checks are treated as part of the product, not as ceremony around it.',
-    icon: ShieldCheck,
   },
 ];
 
-const BUILD_RULES = [
-  'Tax rates live in a controlled source of truth, then flow into calculators and tests.',
-  'User-facing behaviour gets unit or E2E coverage when it can break silently.',
-  'External services are kept purposeful: Brevo for result emails, Upstash for rate limiting, Sentry for calculator errors.',
-  'Claims stay tied to implementation. If the app cannot prove something, the copy should not say it.',
+const CHECKS = [
+  'Check the tax year, region and pay period. A monthly estimate and a four-weekly payslip cover different lengths of time.',
+  'Check your tax code against your payslip and confirm the pension method with your employer or scheme.',
+  'For a company estimate, check the period covered by your sales and costs. Use your records to confirm what you’ve already paid.',
+  'If a figure still looks wrong, check the relevant records or ask your employer or accountant for help.',
 ];
 
 const TRUST_SUMMARY = [
   {
-    label: 'Built by',
-    title: 'Jarryd Aubert',
-    body: 'A named engineering project with public methodology, source pages, and explicit calculation limits.',
+    label: 'Your pay',
+    title: 'A steady-pay estimate',
+    body: 'The calculator shows what your pay could look like if it stayed the same. A bonus or a payroll correction can change a particular payslip.',
   },
   {
     label: 'Rates checked',
@@ -65,8 +64,8 @@ const TRUST_SUMMARY = [
   },
   {
     label: 'How it is tested',
-    title: 'Deterministic rules',
-    body: 'Calculator behaviour is kept repeatable so known inputs can be checked against expected outputs.',
+    title: 'Worked examples',
+    body: 'We check selected calculations against independently worked examples and test the figures shown after you select Calculate.',
   },
   {
     label: 'Limits',
@@ -84,15 +83,15 @@ const PROOF_LINKS = [
   },
   {
     title: 'Director Intelligence',
-    body: 'A more complex calculator for salary, dividends, Corporation Tax, and extraction strategy.',
+    body: 'Compare pay, plan company cash and find the records you need to check your figures and deadlines.',
     href: '/tools/director-guide',
     icon: Workflow,
   },
   {
-    title: 'Tax guides',
-    body: 'Plain-English explainers that connect tax concepts back to calculator behaviour.',
+    title: 'TaxInsights',
+    body: 'A British publication about tax, money and work. Read practical guides and stories about the rules behind everyday decisions.',
     href: '/blog',
-    icon: Code2,
+    icon: BookOpen,
   },
 ] as const;
 
@@ -107,12 +106,12 @@ export function AboutPageContent() {
                 About PayeTax
               </p>
               <h1 className='font-display max-w-4xl text-5xl leading-[0.92] font-semibold tracking-tight text-foreground sm:text-6xl lg:text-7xl'>
-                A UK tax calculator built as a working test lab.
+                Make sense of your pay, tax and money.
               </h1>
               <p className='mt-6 max-w-2xl text-lg leading-8 text-foreground/75'>
-                PayeTax is Jarryd Aubert&apos;s R&amp;D project for deterministic tax calculation,
-                edge-case handling, deployment hygiene, and clear public documentation. The useful
-                output is not just the number. It is being able to explain why the number changed.
+                Estimate your take-home pay, explore the rules that shape your working life with
+                TaxInsights, or use Director Intelligence to understand your limited company’s
+                finances, records and obligations.
               </p>
               <div className='mt-8 flex flex-col gap-3 sm:flex-row'>
                 <Button asChild size='touch' className='rounded-sm px-6'>
@@ -142,25 +141,25 @@ export function AboutPageContent() {
 
             <aside className='min-w-0 border border-border bg-card p-5 sm:p-6'>
               <p className='text-xs font-semibold tracking-[0.28em] text-primary uppercase'>
-                Project boundary
+                Using PayeTax
               </p>
               <div className='mt-5 grid gap-5'>
                 <div>
                   <h2 className='font-display text-2xl font-semibold text-foreground'>
-                    What it is
+                    Start with a question
                   </h2>
                   <p className='mt-2 text-sm leading-6 text-foreground/75'>
-                    A public calculator and engineering surface for testing known tax rules, awkward
-                    inputs, and production quality controls.
+                    How much will you take home? Why did your pay change? Which figures should you
+                    check before paying yourself from your company?
                   </p>
                 </div>
                 <div className='border-t border-border pt-5'>
                   <h2 className='font-display text-2xl font-semibold text-foreground'>
-                    What it is not
+                    When to seek advice
                   </h2>
                   <p className='mt-2 text-sm leading-6 text-foreground/75'>
-                    Not financial advice, not a lead-generation funnel, and not a replacement for a
-                    qualified accountant when your situation needs one.
+                    PayeTax gives estimates and general guidance. For advice on your own
+                    circumstances, speak to a qualified professional.
                   </p>
                 </div>
               </div>
@@ -172,7 +171,7 @@ export function AboutPageContent() {
       <section className='border-b border-border/70 py-12 md:py-16'>
         <div className='container mx-auto max-w-7xl px-4 sm:px-6 lg:px-8'>
           <div className='grid gap-px overflow-hidden border border-border bg-border md:grid-cols-4'>
-            {LAB_NOTES.map((note) => {
+            {EXAMPLES.map((note) => {
               const Icon = note.icon;
               return (
                 <article key={note.title} className='min-w-0 bg-card p-5 sm:p-6'>
@@ -196,25 +195,25 @@ export function AboutPageContent() {
           <div className='grid gap-10 lg:grid-cols-[minmax(0,0.72fr)_minmax(0,1fr)]'>
             <div>
               <p className='text-xs font-semibold tracking-[0.32em] text-primary uppercase'>
-                How it is built
+                Checking your estimate
               </p>
               <h2 className='font-display mt-4 max-w-xl text-4xl leading-tight font-semibold text-foreground md:text-5xl'>
-                Boring controls on purpose.
+                Why might the figures differ?
               </h2>
               <p className='mt-5 max-w-xl leading-7 text-foreground/75'>
-                PayeTax is intentionally small in product scope and strict in engineering scope. The
-                aim is to keep the calculator easy to use while making the hard-to-see parts
-                observable, testable, and repeatable.
+                Start with the period and the figures you used. A payslip reflects your payroll
+                history. A company cash estimate depends on the money available and the bills still
+                to pay.
               </p>
             </div>
 
             <div className='min-w-0 border border-border bg-card'>
-              {BUILD_RULES.map((rule, index) => (
+              {CHECKS.map((rule, index) => (
                 <div
                   key={rule}
                   className={cn(
                     'grid gap-4 border-border p-5 sm:grid-cols-[3rem_1fr] sm:p-6',
-                    index !== BUILD_RULES.length - 1 && 'border-b',
+                    index !== CHECKS.length - 1 && 'border-b',
                   )}
                 >
                   <span className='flex size-10 items-center justify-center border border-primary/35 bg-background font-mono text-sm text-primary'>
@@ -233,10 +232,10 @@ export function AboutPageContent() {
           <div className='grid gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(280px,0.42fr)]'>
             <div>
               <p className='text-xs font-semibold tracking-[0.32em] text-primary uppercase'>
-                What to inspect
+                Explore PayeTax
               </p>
               <h2 className='font-display mt-4 text-4xl leading-tight font-semibold text-foreground md:text-5xl'>
-                The proof should be reachable.
+                Where to go next
               </h2>
               <div className='mt-8 grid gap-px overflow-hidden border border-border bg-border md:grid-cols-3'>
                 {PROOF_LINKS.map((item) => {
@@ -268,17 +267,17 @@ export function AboutPageContent() {
             <aside className='min-w-0 border border-primary/30 bg-card p-5 sm:p-6'>
               <Gauge className='size-5 text-primary' aria-hidden='true' />
               <h2 className='font-display mt-5 text-3xl leading-tight font-semibold text-foreground'>
-                The standard is practical confidence.
+                What we’re working towards
               </h2>
               <p className='mt-4 leading-7 text-foreground/75'>
-                The calculator should feel fast and calm, but it also has to survive real inputs,
-                tax-year updates, email delivery failures, rate-limit pressure, and deploys.
+                We want it to be easy to see why a figure changed, enjoyable to read about the rules
+                behind it and clear which records to check next.
               </p>
               <ul className='mt-6 space-y-3'>
                 {[
-                  'Official source links stay public.',
-                  'Operational failures should be visible.',
-                  'The page should explain limits before users trip over them.',
+                  'Keep the figures and guidance up to date.',
+                  'Explain the assumptions behind each estimate.',
+                  'Choose improvements we can maintain.',
                 ].map((item) => (
                   <li key={item} className='flex gap-3 text-sm leading-6 text-foreground/78'>
                     <CheckCircle2

@@ -1,6 +1,6 @@
 # TaxInsights Content Philosophy
 
-TaxInsights exists to make UK pay and tax easier to understand. It supports PayeTax's calculator and helps readers make sense of their payslips, salary decisions and relevant tax changes. **It is not a growth-content machine or a substitute for personalised tax advice.**
+TaxInsights is a British publication about tax, money and work. We help readers understand the rules that shape their working lives, from a puzzling payslip to a company's first year-end. A story can stand on its own. Link to a PayeTax tool when it helps the reader. **It is not a growth-content machine or a substitute for personalised tax advice.**
 
 ## Reader promise
 
