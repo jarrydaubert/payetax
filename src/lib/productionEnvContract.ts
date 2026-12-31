@@ -33,7 +33,7 @@ export interface ProductionEnvContractEvaluation {
   }>;
 }
 
-export const PRODUCTION_ENV_CONTRACT_SCOPE = 'Retained R&D project flows only.';
+export const PRODUCTION_ENV_CONTRACT_SCOPE = 'PayeTax production features only.';
 
 function isAnalyticsEnabled(env: ProductionEnvMap): boolean {
   return isAnalyticsFlagEnabled(env.NEXT_PUBLIC_ENABLE_ANALYTICS);

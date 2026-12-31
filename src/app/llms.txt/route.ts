@@ -98,11 +98,11 @@ export async function GET() {
 
   const llmsTxt = `# PayeTax
 
-> UK PAYE calculator and R&D project using official HMRC rates for ${currentTaxYearDisplay}. Calculate income tax, National Insurance, student loans, pensions, and take-home pay. Interactive calculations run in the browser.
+> PayeTax helps people in the UK understand pay, tax and money through a take-home pay calculator, TaxInsights and Director Intelligence.
 
 Last updated: ${lastUpdated}
 
-PayeTax is a deterministic UK tax calculation project focused on accuracy, privacy, and explaining payroll reality. It is not a broad finance app, a sales funnel, or a tax adviser.
+The PAYE calculator uses official HMRC rates for ${currentTaxYearDisplay}. Interactive calculations run in the browser. PayeTax offers estimates and general guidance, not personalised tax advice.
 
 ## Crawler Policy
 
@@ -110,16 +110,16 @@ Search crawlers and AI crawlers are allowed. Public calculator, tool, blog, and 
 
 ## Main Pages
 
-- [Calculator](${SITE_URL}): Main PAYE tax calculator with real-time calculations
-- [Blog](${SITE_URL}/blog): Supporting UK tax explainers and project notes with ${posts.length} articles across ${categories.length} categories
+- [Calculator](${SITE_URL}): Enter your pay and select Calculate to see estimated take-home pay, Income Tax, National Insurance, student loans and pension deductions
+- [TaxInsights](${SITE_URL}/blog): A British publication about tax, money and work with ${posts.length} articles across ${categories.length} categories
 - [Tools](${SITE_URL}/tools): Focused tax tools
-- [About](${SITE_URL}/about): Project background and operating principles
+- [About](${SITE_URL}/about): What PayeTax offers and how to use its estimates
 - [Compliance](${SITE_URL}/compliance): Tax-rate sources and calculation limits
 - [Privacy Policy](${SITE_URL}/privacy): Privacy policy and data handling
 
 ## Tools
 
-- [Director Intelligence](${SITE_URL}/tools/director-guide): Salary vs dividend comparison for UK company directors
+- [Director Intelligence](${SITE_URL}/tools/director-guide): Compare salary and dividends, plan company cash and find guidance on records and deadlines for limited-company directors
 - [Tax Code Decoder](${SITE_URL}/tools/tax-code-decoder): Decode and understand HMRC tax codes
 - [Scottish Tax Calculator](${SITE_URL}/tools/scottish-tax-calculator): Scottish income tax calculations
 - [National Insurance Calculator](${SITE_URL}/tools/national-insurance-calculator): NI contribution calculations

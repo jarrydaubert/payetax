@@ -50,7 +50,7 @@ describe('sitemap', () => {
         }),
         expect.objectContaining({
           url: 'https://example.com/about',
-          lastModified: '2026-06-19T00:00:00.000Z',
+          lastModified: '2026-12-31T00:00:00.000Z',
         }),
         expect.objectContaining({
           url: 'https://example.com/privacy',

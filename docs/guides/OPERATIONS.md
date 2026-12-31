@@ -283,7 +283,7 @@ vercel link --project payetax
 vercel project ls
 ```
 
-Choose the current Vercel account used for Jarryd's public projects.
+Choose the Vercel account that owns the PayeTax project serving `payetax.co.uk`.
 
 ## Preview Checks
 

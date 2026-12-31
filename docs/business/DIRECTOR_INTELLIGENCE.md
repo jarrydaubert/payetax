@@ -19,7 +19,7 @@ Primary audiences:
 
 ## Product Role
 
-- Supports the main PAYE calculator for higher-complexity visitors.
+- Helps limited-company directors understand their finances, check their records and recognise their obligations without an accounting background.
 - Combines education and calculator outputs in one workflow.
 - Remains a free decision-support tool; no paid flow is in active scope.
 
